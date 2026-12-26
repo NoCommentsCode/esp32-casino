@@ -136,14 +136,13 @@ class Renderer:
     def _band(self, i):
         return (0, i * self.bh, self.d.w, (i + 1) * self.bh)
 
-    def _paint(self, scene, i, full):
+    def _paint(self, scene, i):
         self.fb.fill(self.bg)
         c = self.canvas
         c.bind(self.fb, i * self.bh)
-        if full:
-            scene.draw_static(c)
-            c.t = None                 # статика не должна попадать в dirty
-        scene.draw(c)                  # draw() не должен менять состояние сцены
+        scene.draw_static(c)      # статика рисуется ВСЕГДА
+        c.t = None                # но в dirty не попадает
+        scene.draw(c)
         return c.t
 
     def render(self, scene):
@@ -151,7 +150,7 @@ class Renderer:
             self.full = False
             touch = None
             for i in range(self.n):
-                touch = union(touch, self._paint(scene, i, True))
+                touch = union(touch, self._paint(scene, i))
                 self._send(self._band(i), i * self.bh)
             self.dirty = touch; self.last_bands = self.n
             return
@@ -161,7 +160,7 @@ class Renderer:
         todo = [i for i in range(self.n) if inter(dirty, self._band(i))]
         first = todo[0] if todo else 0
         # первая полоса рисуется всегда: её draw() даёт полный список touches кадра
-        touch = self._paint(scene, first, False)
+        touch = self._paint(scene, first)
         area = union(dirty, touch)
         sent = 0
         a = inter(area, self._band(first))
@@ -171,7 +170,7 @@ class Renderer:
             if i == first: continue
             a = inter(area, self._band(i))
             if a:
-                self._paint(scene, i, False)
+                self._paint(scene, i)
                 self._send(a, i * self.bh); sent += 1
         self.dirty = touch; self.last_bands = sent
 

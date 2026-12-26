@@ -1,4 +1,3 @@
-# src/core/scene.py
 class Scene:
     def on_enter(self, ctx):
         self.ctx = ctx
@@ -7,12 +6,8 @@ class Scene:
     def on_exit(self): pass
     def on_event(self, ev): pass
     def update(self, dt): pass
-
-    def draw_static(self, c):
-        """Только при полной перерисовке (вход в сцену / ctx.redraw())."""
-
-    def draw(self, c):
-        """Каждый кадр. Всё, что здесь тронуто, стирается — рисуй заново вместе с фоном."""
+    def draw_static(self, c): pass
+    def draw(self, c): pass
 
 
 class Ctx:
@@ -25,8 +20,11 @@ class Ctx:
         self.assets = app.assets
         self.buzzer = app.buzzer
         self.rng = app.rng
-        # input / wallet / stats — M2/M3
+        self.input = app.input
+        self.wallet = app.wallet
 
-    def goto(self, scene): self.app.pending = scene
+    def goto(self, scene): self.app.nav("goto", scene)   # заменить стек
+    def push(self, scene): self.app.nav("push", scene)   # поверх текущей
+    def pop(self): self.app.nav("pop", None)             # назад
     def redraw(self): self.renderer.redraw()
     def invalidate(self, x, y, w, h): self.renderer.invalidate(x, y, w, h)

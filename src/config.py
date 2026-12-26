@@ -15,7 +15,7 @@ DISPLAY = {
     "rotation": 0,                        # 0..3
     "invert": True,                       # IPS ST7789 обычно требует инверсии
     "xstart": 0, "ystart": 0,
-    "bands": 4,                           # 4 полосы по 60 строк = 28.8 КБ; 1 = полный буфер 115 КБ
+    "bands": 2,                           # 4 полосы по 60 строк = 28.8 КБ; 1 = полный буфер 115 КБ
     "backlight": 90,
 }
 
@@ -31,3 +31,6 @@ AUDIO = {"enabled": True, "passive": True, "duty": 512}   # passive=False для
 
 FEATURES = {"persist_balance": False, "sd": False, "web": False,
             "loans": False, "log_fps": True}
+
+INPUT = {"long_ms": 700, "debounce_ms": 3, "invert_dir": False, "enc_steps": 4}
+AUDIO = {"enabled": True, "passive": True, "duty": 512, "ui_ticks": True}

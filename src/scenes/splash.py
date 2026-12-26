@@ -3,6 +3,7 @@ import config
 from core.scene import Scene
 from ui import theme
 from ui.bulbs import Bulbs
+from core.events import EV_CLICK
 
 
 class Splash(Scene):
@@ -14,8 +15,8 @@ class Splash(Scene):
 
     def update(self, dt):
         self.t += dt
-        if self.t >= config.TIMING["splash_ms"]:
-            self.ctx.goto(Splash())      # M1: цикл. В M2 здесь будет Menu()
+        #if self.t >= config.TIMING["splash_ms"]:
+        #    self.ctx.goto(Splash())      # M1: цикл. В M2 здесь будет Menu()
 
     def draw(self, c):
         c.fill(theme.BG)
@@ -29,3 +30,18 @@ class Splash(Scene):
         p = self.t / config.TIMING["splash_ms"]
         c.rect(60, 176, 120, 8, theme.GREY)
         c.fill_rect(62, 178, int(116 * min(1.0, p)), 4, theme.GOLD)
+        c.text(120, 196, "CLICK TO SKIP", theme.GREY, align="c")
+
+    # добавить методы и убрать «зацикливание»
+    def _next(self):
+        from scenes.menu import Menu
+        self.ctx.goto(Menu())
+
+    def on_event(self, ev):
+        if ev.kind == EV_CLICK:      # + импорт EV_CLICK сверху
+            self._next()
+
+    def update(self, dt):
+        self.t += dt
+        if self.t >= config.TIMING["splash_ms"]:
+            self._next()

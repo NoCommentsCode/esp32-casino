@@ -79,9 +79,9 @@ class ST7789:
     def fill(self, col):
         self.begin_ram(0, 0, self.w - 1, self.h - 1)
         row = bytearray(self.w * 2)
-        hi, lo = col >> 8, col & 0xFF
+        lo, hi = col & 0xFF, col >> 8      # было: hi, lo = col >> 8, col & 0xFF
         for i in range(0, len(row), 2):
-            row[i] = hi; row[i + 1] = lo
+            row[i] = lo; row[i + 1] = hi   # было: row[i] = hi; row[i+1] = lo
         for _ in range(self.h):
             self.push(row)
         self.end_ram()

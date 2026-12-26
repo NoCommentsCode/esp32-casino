@@ -1,21 +1,38 @@
-# tools/hw_smoke.py — запускать НА ПЛАТЕ: Pymakr -> правый клик по файлу -> Run file on device
+# Run file on device. All output ASCII.
 import gc, time
 import config
-from machine import Pin
 from hal.display import ST7789
 from hal.renderer import Renderer
-from hal.buzzer import Buzzer
+from hal.encoder import Encoder
+from core.events import NAMES
 from ui import theme
 
 gc.collect()
-print("=== HW SMOKE === free heap:", gc.mem_free())
-
+print("=== HW SMOKE v2 === free heap:", gc.mem_free())
 d = ST7789(config.DISPLAY, config.PINS)
-for name, col in (("RED", theme.RED), ("GREEN", theme.GREEN),
-                  ("BLUE", theme.rgb(40, 80, 255)), ("WHITE", theme.WHITE), ("BG", theme.BG)):
+r = Renderer(d, config.DISPLAY["bands"], theme.BG)
+
+
+class Bars:
+    def draw_static(self, c):
+        c.fill(theme.BG)
+        cols = (("RED", theme.RED), ("GREEN", theme.GREEN), ("BLUE", theme.rgb(40, 80, 255)),
+                ("GOLD", theme.GOLD), ("WHITE", theme.WHITE), ("CYAN", theme.CYAN))
+        for i, (name, col) in enumerate(cols):
+            y = 8 + i * 36
+            c.fill_rect(8, y, 120, 30, col)
+            c.text(136, y + 11, name, theme.WHITE)
+    def draw(self, c): pass
+
+
+r.redraw(); r.render(Bars())
+print("bars via renderer: expect RED GREEN BLUE GOLD WHITE CYAN")
+time.sleep_ms(2500)
+
+for name, col in (("RED", theme.RED), ("GREEN", theme.GREEN), ("BLUE", theme.rgb(40, 80, 255))):
     t = time.ticks_ms(); d.fill(col)
-    print("fill %-6s %d ms" % (name, time.ticks_diff(time.ticks_ms(), t)))
-    time.sleep_ms(350)
+    print("display.fill %-6s %d ms" % (name, time.ticks_diff(time.ticks_ms(), t)))
+    time.sleep_ms(800)
 
 
 class Bench:
@@ -27,30 +44,21 @@ class Bench:
         c.text(120, 20, "BENCH", theme.WHITE, scale=2, align="c")
 
 
-r = Renderer(d, config.DISPLAY["bands"], theme.BG)
 b = Bench(); r.redraw()
 total = 0; n = 120
 for i in range(n):
     b.t += 16
     t = time.ticks_ms(); r.render(b); total += time.ticks_diff(time.ticks_ms(), t)
-print("render: avg %.2f ms/frame, bands=%d" % (total / n, config.DISPLAY["bands"]))
+print("render avg %.2f ms/frame, bands=%d" % (total / n, config.DISPLAY["bands"]))
 
-bz = Buzzer(config.PINS["buzzer"], config.AUDIO["enabled"],
-            config.AUDIO["passive"], config.AUDIO["duty"])
-bz.play(((1000, 80, 40), (1500, 80, 40), (2000, 120, 0)))
-for _ in range(30):
-    bz.update(16); time.sleep_ms(16)
-
-a = Pin(config.PINS["enc_a"], Pin.IN, Pin.PULL_UP)
-bb = Pin(config.PINS["enc_b"], Pin.IN, Pin.PULL_UP)
-sw = Pin(config.PINS["enc_sw"], Pin.IN, Pin.PULL_UP)
-print("крути энкодер и жми кнопку 8 секунд...")
-last = (a.value(), bb.value()); changes = 0; presses = 0
-t0 = time.ticks_ms()
-while time.ticks_diff(time.ticks_ms(), t0) < 8000:
-    cur = (a.value(), bb.value())
-    if cur != last: changes += 1; last = cur
-    if sw.value() == 0: presses += 1
-    time.sleep_ms(2)
-print("encoder: переходов %d, отсчётов нажатия %d" % (changes, presses))
+enc = Encoder(config.PINS, config.INPUT)
+print("encoder idle A,B,SW =", enc.levels(), "(expect (1, 1, 1))")
+print("TURN KNOB AND PRESS BUTTON FOR 15 SECONDS...")
+t0 = time.ticks_ms(); cnt = 0
+while time.ticks_diff(time.ticks_ms(), t0) < 15000:
+    for ev in enc.poll():
+        print("event:", NAMES[ev.kind], "mod:", ev.mod, "levels:", enc.levels())
+        cnt += 1
+    time.sleep_ms(5)
+print("events:", cnt, "raw_edges:", enc.raw_edges)
 print("=== DONE === free heap:", gc.mem_free())

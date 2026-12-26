@@ -1,24 +1,26 @@
-# src/core/app.py
 import gc, sys, time, io
 import config
 from hal.display import ST7789
 from hal.renderer import Renderer
 from hal.buzzer import Buzzer
+from hal.encoder import Encoder
 from core.assets import Assets
 from core.rng import Rng
 from core.scene import Ctx
+from core.events import EV_CLICK
+from services.wallet import Wallet
 from ui import theme
 
 
 class _Crash:
     def __init__(self, lines): self.lines = lines
-    def draw_static(self, c): pass
-    def draw(self, c):
+    def draw_static(self, c):
         c.fill(theme.BG)
         c.text(4, 4, "CRASH", theme.RED, scale=2)
+    def draw(self, c):
         y = 26
-        for ln in self.lines[:24]:
-            c.text(4, y, ln[:29], theme.WHITE); y += 9
+        for ln in self.lines[:22]:
+            c.text(4, y, ln[:26], theme.WHITE); y += 9
 
 
 class App:
@@ -32,20 +34,36 @@ class App:
         a = config.AUDIO
         self.buzzer = Buzzer(config.PINS["buzzer"], a["enabled"], a["passive"], a["duty"])
         self.rng = Rng()
+        self.wallet = Wallet(config.ECONOMY)
+        self.input = Encoder(config.PINS, config.INPUT)
         self.ctx = Ctx(self)
-        self.scene = None
+        self.stack = []
         from scenes.splash import Splash
-        self.pending = Splash()
+        self._nav = [("goto", Splash())]
         self.frame_ms = 1000 // config.TIMING["fps"]
         self._n = 0; self._acc = 0; self._worst = 0
 
-    def _switch(self):
-        nxt = self.pending; self.pending = None
-        if self.scene is not None:
-            self.scene.on_exit()
-        self.scene = nxt
+    @property
+    def top(self):
+        return self.stack[-1]
+
+    def nav(self, op, arg):
+        self._nav.append((op, arg))
+
+    def _apply_nav(self):
+        if not self._nav:
+            return
+        old = self.stack[-1] if self.stack else None
+        while self._nav:
+            op, arg = self._nav.pop(0)
+            if op == "goto": self.stack = [arg]
+            elif op == "push": self.stack.append(arg)
+            elif op == "pop" and len(self.stack) > 1: self.stack.pop()
+        new = self.stack[-1]
+        if old is not None and old is not new:
+            old.on_exit()
         gc.collect()
-        self.scene.on_enter(self.ctx)
+        new.on_enter(self.ctx)
         self.renderer.redraw()
 
     def run(self):
@@ -54,11 +72,18 @@ class App:
             while True:
                 t0 = time.ticks_ms()
                 dt = time.ticks_diff(t0, last); last = t0
-                if self.pending is not None:
-                    self._switch()
+                self._apply_nav()
+                for ev in self.input.poll():
+                    if config.AUDIO["ui_ticks"] and ev.kind == EV_CLICK:
+                        self.buzzer.beep(1500, 20, 0)
+                    self.top.on_event(ev)
+                    if self._nav:
+                        break
+                self._apply_nav()
                 self.buzzer.update(dt)
-                self.scene.update(dt)
-                self.renderer.render(self.scene)
+                self.top.update(dt)
+                self._apply_nav()
+                self.renderer.render(self.top)
                 spent = time.ticks_diff(time.ticks_ms(), t0)
                 if config.FEATURES["log_fps"]:
                     self._n += 1; self._acc += spent
@@ -81,11 +106,11 @@ class App:
         print(text)
         lines = []
         for ln in text.split("\n"):
-            while len(ln) > 29:
-                lines.append(ln[:29]); ln = ln[29:]
+            while len(ln) > 26:
+                lines.append(ln[:26]); ln = ln[26:]
             lines.append(ln)
-        self.scene = _Crash(lines)
+        self.stack = [_Crash(lines)]
         self.renderer.redraw()
-        self.renderer.render(self.scene)
+        self.renderer.render(self.top)
         while True:
             time.sleep_ms(500)
