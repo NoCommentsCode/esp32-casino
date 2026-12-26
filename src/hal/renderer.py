@@ -82,6 +82,8 @@ class Canvas:
             self.t = union(self.t, (x0, y0, x1, y1))
 
     def _vis(self, y0, y1):
+        if self.vw <= 0 or self.vh <= 0:
+            return False
         return y1 > self.oy and y0 < self.oy + self.vh
 
     def fill(self, col=None):
@@ -185,6 +187,7 @@ class Renderer:
     def render(self, scene):
         if self.full:
             self.full = False
+            self.pending = None
             touch = None
             for i in range(self.n):
                 touch = union(touch, self._paint(scene, i))

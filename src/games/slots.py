@@ -36,7 +36,7 @@ class Slots(Game):
         return Outcome(bet, int(bet * m), detail={"reels": reels, "mult": m})
 
     def start(self, bet):
-        prepare(SYMBOLS, CELL)                 # однократно, ~50-100 мс
+        prepare(SYMBOLS, CELL, theme.PANEL)                 # однократно, ~50-100 мс
         self.outcome = self.resolve(bet, self.ctx.rng)
         self.t = 0
         self.done = False
@@ -68,11 +68,12 @@ class Slots(Game):
             frac = p - int(p)
             x = WIN_X[i] + (WIN_W - CELL) // 2
             c.push_clip(WIN_X[i], WIN_Y, WIN_W, WIN_H)
+            c.fill(theme.PANEL)                  # фон окна = фон спрайта
             for j in (-1, 0, 1, 2):
                 y = int(cy + (j - frac) * CELL) - CELL // 2
-                c.blit(sprite(SYMBOLS[(k + j) % 7], CELL), x, y, theme.TRANS)
+                c.blit(sprite(SYMBOLS[(k + j) % 7], CELL, theme.PANEL), x, y)
             c.pop_clip()
-        for x in WIN_X:                        # рамка поверх — гарантирует чистые края
+        for x in WIN_X:
             c.rect(x - 2, WIN_Y - 2, WIN_W + 4, WIN_H + 4, theme.GOLD_D)
             c.rect(x - 1, WIN_Y - 1, WIN_W + 2, WIN_H + 2, theme.GOLD_D)
 

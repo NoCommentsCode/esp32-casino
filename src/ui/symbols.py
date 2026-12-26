@@ -44,23 +44,24 @@ def _vector(c, name, cx, cy, r):
         c.line(cx - r + 1, cy, cx - r - 2, cy - 3, theme.ORANGE)
 
 
-def sprite(name, size):
-    key = (name, size)
+def sprite(name, size, bg=None):
+    key = (name, size, bg)
     s = _cache.get(key)
     if s is not None:
         return s
     from hal.renderer import Canvas
+    fill = theme.TRANS if bg is None else bg
     buf = bytearray(size * size * 2)
     fb = framebuf.FrameBuffer(buf, size, size, framebuf.RGB565)
-    c = Canvas(size, size, size, theme.TRANS)
+    c = Canvas(size, size, size, fill)
     c.bind(fb, 0, buf, size)
-    c.fill(theme.TRANS)
+    c.fill(fill)
     _vector(c, name, size // 2, size // 2, size // 2 - 4)
     s = (buf, size, size, framebuf.RGB565)
     _cache[key] = s
     return s
 
 
-def prepare(names, size):
+def prepare(names, size, bg=None):
     for n in names:
-        sprite(n, size)
+        sprite(n, size, bg)

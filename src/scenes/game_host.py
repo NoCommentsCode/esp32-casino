@@ -16,7 +16,6 @@ class GameHost(Scene):
         self.t = 0
         self.last = None
         self.bet = ctx.wallet.bet
-        self._reel_frames = 0
         self._spin()
 
     def _spin(self):
@@ -36,8 +35,6 @@ class GameHost(Scene):
 
     def update(self, dt):
         self.t += dt
-        if self._reel_frames > 0:
-            self._reel_frames -= 1
         if self.phase == "play":
             if self.game.update(dt):
                 o = self.game.outcome
@@ -46,7 +43,6 @@ class GameHost(Scene):
                 w.set_bet(w.bet, self.meta["min"], self.meta["max"])
                 self.last = o
                 self.t = 0
-                self._reel_frames = 2            # дорисовать финальные барабаны
                 if o.win:
                     self.ctx.buzzer.play(((1200, 60, 20), (1600, 90, 0)))
                 else:
@@ -76,6 +72,15 @@ class GameHost(Scene):
         elif ev.kind == EV_LONG:
             self.ctx.pop()
 
+    def _result_text(self, c):
+        o = self.last
+        if o.win:
+            c.text(120, 184, "+$%d" % o.net, theme.GREEN, scale=2, align="c")
+        elif o.push:
+            c.text(120, 184, "PUSH", theme.CYAN, scale=2, align="c")
+        else:
+            c.text(120, 184, "-$%d" % o.bet, theme.RED, scale=2, align="c")
+
     def draw_static(self, c):
         c.fill(theme.BG)
         widgets.title(c, self.meta["title"])
@@ -83,18 +88,16 @@ class GameHost(Scene):
         if self.phase == "play":
             widgets.hints(c, "CLICK = SKIP SPIN")
         else:
+            if self.last is not None:
+                self.game.draw(c)        # неподвижные барабаны — часть статики
+                self._result_text(c)
             widgets.hints(c, "ROTATE=BET  CLICK=SPIN", "HOLD=FAST   LONG=BACK")
 
     def draw(self, c):
-        if self.phase == "play" or self._reel_frames > 0:
+        if self.phase == "play":
             self.game.draw(c)
-        o = self.last
-        if o is not None and self.phase != "play":
-            blink = self.t < config.TIMING["result_ms"] and ((self.t // 150) & 1)
-            if not blink:
-                if o.win:
-                    c.text(120, 184, "+$%d" % o.net, theme.GREEN, scale=2, align="c")
-                elif o.push:
-                    c.text(120, 184, "PUSH", theme.CYAN, scale=2, align="c")
-                else:
-                    c.text(120, 184, "-$%d" % o.bet, theme.RED, scale=2, align="c")
+        elif self.last is not None and self.t < config.TIMING["result_ms"]:
+            if (self.t // 150) & 1:
+                c.fill_rect(56, 182, 128, 20, theme.BG)   # фаза мигания: гасим строку
+            else:
+                self._result_text(c)
