@@ -3,6 +3,7 @@ from core.scene import Scene
 from core.events import EV_LEFT, EV_RIGHT, EV_CLICK, EV_LONG
 from games.manifest import load
 from ui import theme, widgets
+import gc
 
 
 class GameHost(Scene):
@@ -26,12 +27,12 @@ class GameHost(Scene):
         w.bet = bet
         w.place(bet)
         self.bet = bet
+        gc.collect()                        # см. п.3
         self.game.start(bet)
         self.phase = "play"
         self.t = 0
         self.ctx.buzzer.beep(700, 40, 0)
-        self.ctx.invalidate(0, 0, 240, 24)
-        self.ctx.invalidate(0, 180, 240, 60)
+        self.ctx.redraw()
 
     def update(self, dt):
         self.t += dt
@@ -47,9 +48,8 @@ class GameHost(Scene):
                     self.ctx.buzzer.play(((1200, 60, 20), (1600, 90, 0)))
                 else:
                     self.ctx.buzzer.beep(300, 120, 0)
-                self.ctx.invalidate(0, 0, 240, 24)
-                self.ctx.invalidate(0, 180, 240, 60)
                 self.phase = "over" if w.state() != "play" else "ready"
+                self.ctx.redraw()           # было: два ctx.invalidate(...)
         elif self.phase == "over":
             if self.t >= config.TIMING["result_ms"]:
                 from scenes.gameover import GameOver
@@ -72,14 +72,16 @@ class GameHost(Scene):
         elif ev.kind == EV_LONG:
             self.ctx.pop()
 
-    def _result_text(self, c):
+    def _result_text(self, c, dim=False):
         o = self.last
         if o.win:
-            c.text(120, 184, "+$%d" % o.net, theme.GREEN, scale=2, align="c")
+            c.text(120, 184, "+$%d" % o.net,
+                   theme.GREEN_D if dim else theme.GREEN, scale=2, align="c")
         elif o.push:
             c.text(120, 184, "PUSH", theme.CYAN, scale=2, align="c")
         else:
-            c.text(120, 184, "-$%d" % o.bet, theme.RED, scale=2, align="c")
+            c.text(120, 184, "-$%d" % o.bet,
+                   theme.RED_D if dim else theme.RED, scale=2, align="c")
 
     def draw_static(self, c):
         c.fill(theme.BG)
@@ -97,7 +99,4 @@ class GameHost(Scene):
         if self.phase == "play":
             self.game.draw(c)
         elif self.last is not None and self.t < config.TIMING["result_ms"]:
-            if (self.t // 150) & 1:
-                c.fill_rect(56, 182, 128, 20, theme.BG)   # фаза мигания: гасим строку
-            else:
-                self._result_text(c)
+            self._result_text(c, dim=((self.t // 150) & 1) == 1)

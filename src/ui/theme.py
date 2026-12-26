@@ -22,6 +22,7 @@ ORANGE = rgb(255, 140, 30)
 WHITE  = rgb(255, 255, 255)
 GREY   = rgb(120, 120, 140)
 GREEN  = rgb(60, 220, 120)
+GREEN_D = dim(GREEN, 0.35)
 CYAN   = rgb(80, 220, 255)
 TRANS  = rgb(255, 0, 255)     # key-цвет спрайтов
 FONT_SPACING = 1
