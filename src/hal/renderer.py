@@ -1,0 +1,187 @@
+# Один буфер 240x(240/bands): bands=4 -> 28.8 КБ, bands=1 -> полный framebuffer 115 КБ.
+# Кадр: рисуем только «грязные» полосы, отправляем только изменившийся прямоугольник.
+import framebuf
+from core import font
+
+
+def union(a, b):
+    if a is None: return b
+    if b is None: return a
+    return (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
+
+
+def inter(a, b):
+    if a is None or b is None: return None
+    r = (max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3]))
+    return r if r[0] < r[2] and r[1] < r[3] else None
+
+
+_pals = {}
+
+
+def _palette(fg, bg):
+    key = (fg, bg)
+    p = _pals.get(key)
+    if p is None:
+        p = framebuf.FrameBuffer(bytearray(4), 2, 1, framebuf.RGB565)
+        p.pixel(0, 0, 0 if bg is None else bg)
+        p.pixel(1, 0, fg)
+        if len(_pals) > 24: _pals.clear()
+        _pals[key] = p
+    return p
+
+
+class Canvas:
+    """Координаты глобальные (0..w, 0..h), внутри — сдвиг в текущую полосу."""
+
+    def __init__(self, w, h, bh, bg=0):
+        self.w, self.h, self.bh, self.bg = w, h, bh, bg
+        self.fb = None; self.oy = 0; self.t = None; self.assets = None
+
+    def bind(self, fb, oy):
+        self.fb = fb; self.oy = oy; self.t = None
+
+    def _touch(self, x0, y0, x1, y1):
+        self.t = union(self.t, (x0, y0, x1, y1))
+
+    def _vis(self, y0, y1):
+        return y1 > self.oy and y0 < self.oy + self.bh
+
+    def fill(self, col=None):
+        self.fb.fill(self.bg if col is None else col)
+        self._touch(0, self.oy, self.w, self.oy + self.bh)
+
+    def pixel(self, x, y, col):
+        self._touch(x, y, x + 1, y + 1)
+        if self._vis(y, y + 1): self.fb.pixel(x, y - self.oy, col)
+
+    def hline(self, x, y, n, col):
+        self._touch(x, y, x + n, y + 1)
+        if self._vis(y, y + 1): self.fb.hline(x, y - self.oy, n, col)
+
+    def vline(self, x, y, n, col):
+        self._touch(x, y, x + 1, y + n)
+        if self._vis(y, y + n): self.fb.vline(x, y - self.oy, n, col)
+
+    def line(self, x0, y0, x1, y1, col):
+        ya, yb = min(y0, y1), max(y0, y1) + 1
+        self._touch(min(x0, x1), ya, max(x0, x1) + 1, yb)
+        if self._vis(ya, yb): self.fb.line(x0, y0 - self.oy, x1, y1 - self.oy, col)
+
+    def rect(self, x, y, wd, ht, col):
+        self._touch(x, y, x + wd, y + ht)
+        if self._vis(y, y + ht): self.fb.rect(x, y - self.oy, wd, ht, col)
+
+    def fill_rect(self, x, y, wd, ht, col):
+        self._touch(x, y, x + wd, y + ht)
+        if self._vis(y, y + ht): self.fb.fill_rect(x, y - self.oy, wd, ht, col)
+
+    def circle(self, x, y, r, col, fill=True):
+        self._touch(x - r, y - r, x + r + 1, y + r + 1)
+        if not self._vis(y - r, y + r + 1): return
+        for dy in range(-r, r + 1):
+            dx = int((r * r - dy * dy) ** 0.5)
+            if fill:
+                self.hline(x - dx, y + dy, 2 * dx + 1, col)
+            else:
+                self.pixel(x - dx, y + dy, col); self.pixel(x + dx, y + dy, col)
+
+    def blit(self, img, x, y, key=-1):
+        # img = (buffer, w, h, format): объект FrameBuffer не нужен, экономим RAM
+        if img is None: return
+        self._touch(x, y, x + img[1], y + img[2])
+        if self._vis(y, y + img[2]): self.fb.blit(img, x, y - self.oy, key)
+
+    def sprite(self, name, x, y, key=None):
+        if self.assets is None: return
+        from ui import theme
+        self.blit(self.assets.get(name), x, y, theme.TRANS if key is None else key)
+
+    def text(self, x, y, s, col, scale=1, align="l", bg=None, spacing=1):
+        wd = font.width(s, scale, spacing)
+        if align == "c": x -= wd // 2
+        elif align == "r": x -= wd
+        x0 = x
+        self._touch(x0, y, x0 + wd, y + 8 * scale)
+        if not self._vis(y, y + 8 * scale): return wd
+        pal = _palette(col, bg)
+        key = 0 if bg is None else -1
+        step = (8 + spacing) * scale
+        for ch in s:
+            if ch != " ":
+                self.fb.blit(font.glyph(ch, scale), x, y - self.oy, key, pal)
+            x += step
+        return wd
+
+
+class Renderer:
+    def __init__(self, display, bands=4, bg=0):
+        self.d = display
+        self.n = max(1, bands)
+        self.bh = display.h // self.n
+        self.buf = bytearray(display.w * self.bh * 2)
+        self.fb = framebuf.FrameBuffer(self.buf, display.w, self.bh, framebuf.RGB565)
+        self.mv = memoryview(self.buf)
+        self.canvas = Canvas(display.w, display.h, self.bh, bg)
+        self.bg = bg
+        self.dirty = None; self.pending = None; self.full = True
+        self.last_bands = 0
+
+    def invalidate(self, x, y, wd, ht):
+        self.pending = union(self.pending, (x, y, x + wd, y + ht))
+
+    def redraw(self):
+        self.full = True
+
+    def _band(self, i):
+        return (0, i * self.bh, self.d.w, (i + 1) * self.bh)
+
+    def _paint(self, scene, i, full):
+        self.fb.fill(self.bg)
+        c = self.canvas
+        c.bind(self.fb, i * self.bh)
+        if full:
+            scene.draw_static(c)
+            c.t = None                 # статика не должна попадать в dirty
+        scene.draw(c)                  # draw() не должен менять состояние сцены
+        return c.t
+
+    def render(self, scene):
+        if self.full:
+            self.full = False
+            touch = None
+            for i in range(self.n):
+                touch = union(touch, self._paint(scene, i, True))
+                self._send(self._band(i), i * self.bh)
+            self.dirty = touch; self.last_bands = self.n
+            return
+
+        dirty = union(self.dirty, self.pending)
+        self.pending = None
+        todo = [i for i in range(self.n) if inter(dirty, self._band(i))]
+        first = todo[0] if todo else 0
+        # первая полоса рисуется всегда: её draw() даёт полный список touches кадра
+        touch = self._paint(scene, first, False)
+        area = union(dirty, touch)
+        sent = 0
+        a = inter(area, self._band(first))
+        if a:
+            self._send(a, first * self.bh); sent += 1
+        for i in range(self.n):
+            if i == first: continue
+            a = inter(area, self._band(i))
+            if a:
+                self._paint(scene, i, False)
+                self._send(a, i * self.bh); sent += 1
+        self.dirty = touch; self.last_bands = sent
+
+    def _send(self, area, oy):
+        x0, y0, x1, y1 = area
+        w = self.d.w
+        self.d.begin_ram(x0, y0, x1 - 1, y1 - 1)
+        if x0 == 0 and x1 == w:
+            self.d.push(self.mv[(y0 - oy) * w * 2:(y1 - oy) * w * 2])
+        else:
+            for yy in range(y0 - oy, y1 - oy):
+                self.d.push(self.mv[(yy * w + x0) * 2:(yy * w + x1) * 2])
+        self.d.end_ram()

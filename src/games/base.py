@@ -1,21 +1,31 @@
 # games/base.py
 class Outcome:
-    bet: int          # ставка
-    payout: int       # сколько вернулось ВСЕГО (0 = проигрыш, bet = ничья)
-    win: bool
-    push: bool
-    detail: dict      # {"reels": [...], "sector": 7, "cards": [...]} — для анимации/статистики
+    __slots__ = ("bet", "payout", "win", "push", "detail")
+
+    def __init__(self, bet, payout, win=None, push=None, detail=None):
+        self.bet = bet
+        self.payout = payout
+        self.win = (payout > bet) if win is None else win
+        self.push = (payout == bet) if push is None else push
+        self.detail = detail or {}
+
+    @property
+    def net(self):
+        return self.payout - self.bet
+
 
 class Game:
-    id: str; title: str; icon: str
-    min_bet: int; max_bet: int
-    interactive = False              # True только у блэкджека
+    id = "base"; title = "BASE"; icon = None
+    min_bet = 10; max_bet = 500
+    interactive = False
 
-    def __init__(self, ctx): ...
-    def resolve(self, bet, rng) -> Outcome: ...   # ЧИСТАЯ логика, без железа
-    def start(self, bet): ...                     # неинтерактивные: self.outcome = resolve(...)
-    def update(self, dt) -> bool: ...             # True = анимация доиграна
-    def draw(self, c): ...
-    def skip(self): ...                           # мгновенно в финальное состояние
-    def on_event(self, ev): ...                   # только interactive
-    outcome = None                                # заполнен, когда раунд логически завершён
+    def __init__(self, ctx):
+        self.ctx = ctx
+        self.outcome = None
+
+    def resolve(self, bet, rng): raise NotImplementedError
+    def start(self, bet): self.outcome = self.resolve(bet, self.ctx.rng)
+    def update(self, dt): return True
+    def draw(self, c): pass
+    def skip(self): pass
+    def on_event(self, ev): pass

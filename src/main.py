@@ -1,1 +1,3 @@
-# main.py -- put your code here!
+# src/main.py
+from core.app import App
+App().run()
