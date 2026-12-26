@@ -1,18 +1,18 @@
-# Логика (resolve) отделена от показа: тот же resolve() крутится на ПК в sim_rtp.py.
 from games.base import Game, Outcome
 from ui import theme
-from ui.symbols import draw as draw_symbol
+from ui.symbols import sprite, prepare
 
 SYMBOLS = ("seven", "star", "dollar", "bell", "banana", "cherry", "lemon")
 WEIGHTS = (2, 4, 5, 8, 12, 16, 20)
 PAY3 = {"seven": 50, "star": 25, "dollar": 20, "bell": 15, "banana": 10, "cherry": 8, "lemon": 5}
-PAY_PAIR = 1.3          # соседняя пара
-PAY_2CHERRY = 2.5       # две вишни в любой позиции
+PAY_PAIR = 1.3
+PAY_2CHERRY = 2.5
 
 WIN_X = (16, 88, 160)
-WIN_Y = 76
+WIN_Y = 64
 WIN_W = 64
-WIN_H = 88
+WIN_H = 112
+CELL = 44
 STOP_MS = (900, 1250, 1600)
 
 
@@ -36,7 +36,8 @@ class Slots(Game):
         return Outcome(bet, int(bet * m), detail={"reels": reels, "mult": m})
 
     def start(self, bet):
-        self.outcome = self.resolve(bet, self.ctx.rng)   # исход известен сразу
+        prepare(SYMBOLS, CELL)                 # однократно, ~50-100 мс
+        self.outcome = self.resolve(bet, self.ctx.rng)
         self.t = 0
         self.done = False
         self.pos = [0.0, 0.0, 0.0]
@@ -44,13 +45,13 @@ class Slots(Game):
         for i, sym in enumerate(self.outcome.detail["reels"]):
             target = SYMBOLS.index(sym)
             base = 12 + i * 5
-            self.dist.append(base + ((target - base) % 7))   # финиш точно на target
+            self.dist.append(base + ((target - base) % 7))
 
     def update(self, dt):
         self.t += dt
         for i in range(3):
             u = min(1.0, self.t / STOP_MS[i])
-            self.pos[i] = self.dist[i] * (1.0 - (1.0 - u) ** 3)   # ease-out cubic
+            self.pos[i] = self.dist[i] * (1.0 - (1.0 - u) ** 3)
         self.done = self.t >= STOP_MS[2]
         return self.done
 
@@ -60,15 +61,23 @@ class Slots(Game):
         self.done = True
 
     def draw(self, c):
+        cy = WIN_Y + WIN_H // 2
         for i in range(3):
             p = self.pos[i]
             k = int(p) % 7
-            y = WIN_Y - int((p - int(p)) * WIN_H)
+            frac = p - int(p)
+            x = WIN_X[i] + (WIN_W - CELL) // 2
             c.push_clip(WIN_X[i], WIN_Y, WIN_W, WIN_H)
-            cx = WIN_X[i] + WIN_W // 2
-            draw_symbol(c, SYMBOLS[k], cx, y + WIN_H // 2)
-            draw_symbol(c, SYMBOLS[(k + 1) % 7], cx, y + WIN_H + WIN_H // 2)
+            for j in (-1, 0, 1, 2):
+                y = int(cy + (j - frac) * CELL) - CELL // 2
+                c.blit(sprite(SYMBOLS[(k + j) % 7], CELL), x, y, theme.TRANS)
             c.pop_clip()
+        for x in WIN_X:                        # рамка поверх — гарантирует чистые края
+            c.rect(x - 2, WIN_Y - 2, WIN_W + 4, WIN_H + 4, theme.GOLD_D)
+            c.rect(x - 1, WIN_Y - 1, WIN_W + 2, WIN_H + 2, theme.GOLD_D)
+
+    def payline(self):
+        return WIN_Y + WIN_H // 2
 
 
 GAME = Slots

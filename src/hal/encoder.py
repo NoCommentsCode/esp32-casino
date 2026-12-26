@@ -77,6 +77,7 @@ class Encoder:
                 if not self._long_done and not self._mod_used:
                     evs.append(Event(EV_CLICK))
         if (self._sw_last == 0 and self.held and not self._long_done
+                and not self._mod_used
                 and time.ticks_diff(now, self._press_t) >= self.long_ms):
             self._long_done = True
             evs.append(Event(EV_LONG, True))

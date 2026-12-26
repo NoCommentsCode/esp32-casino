@@ -39,19 +39,23 @@ class Canvas:
         self.vw = w; self.vh = bh
         self.t = None; self.assets = None
         self._stack = []; self._views = {}
+        self.cx0 = 0; self.cy0 = 0; self.cx1 = w; self.cy1 = h
 
     def bind(self, fb, oy, buf, stride):
         self.fb = fb; self.buf = buf; self.stride = stride
         self.ox = 0; self.oy = oy; self.band_oy = oy
         self.vw = self.w; self.vh = self.bh
+        self.cx0 = 0; self.cy0 = 0; self.cx1 = self.w; self.cy1 = self.h
         self.t = None; self._stack = []
 
     def push_clip(self, x, y, wd, ht):
-        self._stack.append((self.fb, self.ox, self.oy, self.vw, self.vh))
+        self._stack.append((self.fb, self.ox, self.oy, self.vw, self.vh,
+                            self.cx0, self.cy0, self.cx1, self.cy1))
         x0 = max(x, self.ox); y0 = max(y, self.oy)
         x1 = min(x + wd, self.ox + self.vw); y1 = min(y + ht, self.oy + self.vh)
         if x1 <= x0 or y1 <= y0:
             self.vw = 0; self.vh = 0
+            self.cx0 = self.cy0 = self.cx1 = self.cy1 = 0
             return
         key = (self.band_oy, x0, y0, x1, y1)
         v = self._views.get(key)
@@ -62,13 +66,20 @@ class Canvas:
             if len(self._views) > 24: self._views.clear()
             self._views[key] = v
         self.fb = v; self.ox = x0; self.oy = y0; self.vw = x1 - x0; self.vh = y1 - y0
+        self.cx0 = x0; self.cy0 = y0; self.cx1 = x1; self.cy1 = y1
 
     def pop_clip(self):
         if self._stack:
-            self.fb, self.ox, self.oy, self.vw, self.vh = self._stack.pop()
+            (self.fb, self.ox, self.oy, self.vw, self.vh,
+             self.cx0, self.cy0, self.cx1, self.cy1) = self._stack.pop()
 
     def _touch(self, x0, y0, x1, y1):
-        self.t = union(self.t, (x0, y0, x1, y1))
+        if x0 < self.cx0: x0 = self.cx0
+        if y0 < self.cy0: y0 = self.cy0
+        if x1 > self.cx1: x1 = self.cx1
+        if y1 > self.cy1: y1 = self.cy1
+        if x1 > x0 and y1 > y0:
+            self.t = union(self.t, (x0, y0, x1, y1))
 
     def _vis(self, y0, y1):
         return y1 > self.oy and y0 < self.oy + self.vh
