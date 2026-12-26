@@ -32,49 +32,76 @@ def _palette(fg, bg):
 
 
 class Canvas:
-    """Координаты глобальные (0..w, 0..h), внутри — сдвиг в текущую полосу."""
-
     def __init__(self, w, h, bh, bg=0):
         self.w, self.h, self.bh, self.bg = w, h, bh, bg
-        self.fb = None; self.oy = 0; self.t = None; self.assets = None
+        self.fb = None; self.buf = None; self.stride = w
+        self.ox = 0; self.oy = 0; self.band_oy = 0
+        self.vw = w; self.vh = bh
+        self.t = None; self.assets = None
+        self._stack = []; self._views = {}
 
-    def bind(self, fb, oy):
-        self.fb = fb; self.oy = oy; self.t = None
+    def bind(self, fb, oy, buf, stride):
+        self.fb = fb; self.buf = buf; self.stride = stride
+        self.ox = 0; self.oy = oy; self.band_oy = oy
+        self.vw = self.w; self.vh = self.bh
+        self.t = None; self._stack = []
+
+    def push_clip(self, x, y, wd, ht):
+        self._stack.append((self.fb, self.ox, self.oy, self.vw, self.vh))
+        x0 = max(x, self.ox); y0 = max(y, self.oy)
+        x1 = min(x + wd, self.ox + self.vw); y1 = min(y + ht, self.oy + self.vh)
+        if x1 <= x0 or y1 <= y0:
+            self.vw = 0; self.vh = 0
+            return
+        key = (self.band_oy, x0, y0, x1, y1)
+        v = self._views.get(key)
+        if v is None:
+            off = ((y0 - self.band_oy) * self.stride + x0) * 2
+            v = framebuf.FrameBuffer(memoryview(self.buf)[off:], x1 - x0, y1 - y0,
+                                     framebuf.RGB565, self.stride)
+            if len(self._views) > 24: self._views.clear()
+            self._views[key] = v
+        self.fb = v; self.ox = x0; self.oy = y0; self.vw = x1 - x0; self.vh = y1 - y0
+
+    def pop_clip(self):
+        if self._stack:
+            self.fb, self.ox, self.oy, self.vw, self.vh = self._stack.pop()
 
     def _touch(self, x0, y0, x1, y1):
         self.t = union(self.t, (x0, y0, x1, y1))
 
     def _vis(self, y0, y1):
-        return y1 > self.oy and y0 < self.oy + self.bh
+        return y1 > self.oy and y0 < self.oy + self.vh
 
     def fill(self, col=None):
         self.fb.fill(self.bg if col is None else col)
-        self._touch(0, self.oy, self.w, self.oy + self.bh)
+        self._touch(self.ox, self.oy, self.ox + self.vw, self.oy + self.vh)
 
     def pixel(self, x, y, col):
         self._touch(x, y, x + 1, y + 1)
-        if self._vis(y, y + 1): self.fb.pixel(x, y - self.oy, col)
+        if self._vis(y, y + 1): self.fb.pixel(x - self.ox, y - self.oy, col)
 
     def hline(self, x, y, n, col):
         self._touch(x, y, x + n, y + 1)
-        if self._vis(y, y + 1): self.fb.hline(x, y - self.oy, n, col)
+        if self._vis(y, y + 1): self.fb.hline(x - self.ox, y - self.oy, n, col)
 
     def vline(self, x, y, n, col):
         self._touch(x, y, x + 1, y + n)
-        if self._vis(y, y + n): self.fb.vline(x, y - self.oy, n, col)
+        if self._vis(y, y + n): self.fb.vline(x - self.ox, y - self.oy, n, col)
 
     def line(self, x0, y0, x1, y1, col):
         ya, yb = min(y0, y1), max(y0, y1) + 1
         self._touch(min(x0, x1), ya, max(x0, x1) + 1, yb)
-        if self._vis(ya, yb): self.fb.line(x0, y0 - self.oy, x1, y1 - self.oy, col)
+        if self._vis(ya, yb):
+            self.fb.line(x0 - self.ox, y0 - self.oy, x1 - self.ox, y1 - self.oy, col)
 
     def rect(self, x, y, wd, ht, col):
         self._touch(x, y, x + wd, y + ht)
-        if self._vis(y, y + ht): self.fb.rect(x, y - self.oy, wd, ht, col)
+        if self._vis(y, y + ht): self.fb.rect(x - self.ox, y - self.oy, wd, ht, col)
 
     def fill_rect(self, x, y, wd, ht, col):
         self._touch(x, y, x + wd, y + ht)
-        if self._vis(y, y + ht): self.fb.fill_rect(x, y - self.oy, wd, ht, col)
+        if self._vis(y, y + ht): self.fb.fill_rect(x - self.ox, y - self.oy, wd, ht, col)
 
     def circle(self, x, y, r, col, fill=True):
         self._touch(x - r, y - r, x + r + 1, y + r + 1)
@@ -87,10 +114,9 @@ class Canvas:
                 self.pixel(x - dx, y + dy, col); self.pixel(x + dx, y + dy, col)
 
     def blit(self, img, x, y, key=-1):
-        # img = (buffer, w, h, format): объект FrameBuffer не нужен, экономим RAM
         if img is None: return
         self._touch(x, y, x + img[1], y + img[2])
-        if self._vis(y, y + img[2]): self.fb.blit(img, x, y - self.oy, key)
+        if self._vis(y, y + img[2]): self.fb.blit(img, x - self.ox, y - self.oy, key)
 
     def sprite(self, name, x, y, key=None):
         if self.assets is None: return
@@ -109,7 +135,7 @@ class Canvas:
         step = (8 + spacing) * scale
         for ch in s:
             if ch != " ":
-                self.fb.blit(font.glyph(ch, scale), x, y - self.oy, key, pal)
+                self.fb.blit(font.glyph(ch, scale), x - self.ox, y - self.oy, key, pal)
             x += step
         return wd
 
@@ -139,7 +165,7 @@ class Renderer:
     def _paint(self, scene, i):
         self.fb.fill(self.bg)
         c = self.canvas
-        c.bind(self.fb, i * self.bh)
+        c.bind(self.fb, i * self.bh, self.buf, self.d.w)
         scene.draw_static(c)      # статика рисуется ВСЕГДА
         c.t = None                # но в dirty не попадает
         scene.draw(c)

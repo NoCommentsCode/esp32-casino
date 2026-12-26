@@ -18,8 +18,12 @@ class Bet(Scene):
         elif ev.kind == EV_LEFT: w.bump(-1, ev.mod, mn, mx)
         elif ev.kind == EV_CLICK:
             if w.bet > 0:
-                from scenes.round_stub import RoundStub    # M3: GameHost
-                self.ctx.push(RoundStub(self.meta))
+                if self.meta.get("ready"):
+                    from scenes.game_host import GameHost
+                    self.ctx.push(GameHost(self.meta))
+                else:
+                    from scenes.round_stub import RoundStub
+                    self.ctx.push(RoundStub(self.meta))
         elif ev.kind == EV_LONG:
             self.ctx.pop()
 

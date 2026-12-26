@@ -1,0 +1,42 @@
+from core.scene import Scene
+from core.events import EV_CLICK
+from ui import theme, widgets
+from ui.bulbs import Bulbs
+
+
+class GameOver(Scene):
+    def __init__(self, kind):
+        self.kind = kind                      # "bust" | "goal"
+
+    def on_enter(self, ctx):
+        super().on_enter(ctx)
+        self.t = 0
+        self.bulbs = Bulbs()
+        if self.kind == "goal":
+            ctx.buzzer.play(((880, 80, 20), (1175, 80, 20), (1568, 80, 20), (2093, 200, 0)))
+        else:
+            ctx.buzzer.play(((400, 150, 30), (300, 150, 30), (200, 300, 0)))
+
+    def update(self, dt):
+        self.t += dt
+
+    def on_event(self, ev):
+        if ev.kind == EV_CLICK and self.t > 600:
+            self.ctx.wallet.reset()
+            from scenes.menu import Menu
+            self.ctx.goto(Menu())
+
+    def draw_static(self, c):
+        c.fill(theme.BG)
+
+    def draw(self, c):
+        w = self.ctx.wallet
+        self.bulbs.draw(c, self.t, mode="all" if self.kind == "goal" else "chase")
+        if self.kind == "goal":
+            c.text(120, 80, "WIN", theme.GOLD, scale=6, align="c", spacing=0)
+            c.text(120, 140, "$%d REACHED" % w.balance, theme.GREEN, align="c")
+        else:
+            c.text(120, 84, "LOOSER", theme.RED, scale=4, align="c", spacing=0)
+            c.text(120, 132, "BALANCE $0", theme.GREY, align="c")
+        c.text(120, 160, "PEAK $%d  ROUNDS %d" % (w.peak, w.rounds), theme.GREY, align="c")
+        widgets.hints(c, "CLICK = NEW GAME")

@@ -29,11 +29,15 @@ def menu_list(c, items, index, y0=62, row_h=30):
     for k in range(top, min(top + 5, n)):
         y = y0 + (k - top) * row_h
         sel = (k == index)
+        ready = items[k].get("ready", True)
         if sel:
             c.fill_rect(8, y - 5, 224, 26, theme.PANEL)
             c.rect(8, y - 5, 224, 26, theme.GOLD_D)
             c.text(16, y, ">", theme.GOLD, scale=2)
-        c.text(36, y, items[k]["title"], theme.GOLD if sel else theme.GREY, scale=2)
+        col = (theme.GOLD if sel else theme.GREY) if ready else theme.RED_D
+        c.text(36, y, items[k]["title"], col, scale=2)
+        if not ready:
+            c.text(232, y + 4, "SOON", theme.RED_D, align="r")
 
 
 def big_value(c, s, y=96, col=None):

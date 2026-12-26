@@ -1,9 +1,8 @@
-# KY-040: квадратура на IRQ (в IRQ только целые числа, без аллокаций), кнопка опросом.
+# KY-040: квадратура на IRQ (в IRQ только целые числа), кнопка опросом с антидребезгом.
 from machine import Pin
 import time
 from core.events import Event, EV_LEFT, EV_RIGHT, EV_CLICK, EV_LONG
 
-# индекс = (prev_state << 2) | new_state, state = (A << 1) | B
 _TBL = (0, -1, 1, 0, 1, 0, 0, -1, -1, 0, 0, 1, 0, 1, -1, 0)
 
 
@@ -23,7 +22,7 @@ class Encoder:
         self._sw_last = self.sw.value()
         self._raw = self._sw_last
         self._raw_t = time.ticks_ms()
-        self._press_t = 0
+        self._press_t = self._raw_t
         self._long_done = False
         self._mod_used = False
         self.raw_edges = 0
@@ -47,6 +46,9 @@ class Encoder:
     def levels(self):
         return (self.a.value(), self.b.value(), self.sw.value())
 
+    def press_ms(self):
+        return time.ticks_diff(time.ticks_ms(), self._press_t) if self._sw_last == 0 else 0
+
     def poll(self):
         evs = []
         while self._steps:
@@ -61,19 +63,21 @@ class Encoder:
         now = time.ticks_ms()
         if v != self._raw:
             self._raw = v; self._raw_t = now
-            self.held = (v == 0)                 # модификатор доступен сразу
-            if v == 0: self._mod_used = False
+            self.held = (v == 0)                  # модификатор доступен сразу
+            if v == 0 and self._sw_last == 1:     # новое нажатие, а не дребезг
+                self._press_t = now
+                self._long_done = False
+                self._mod_used = False
         elif v != self._sw_last and time.ticks_diff(now, self._raw_t) >= self.debounce:
             self._sw_last = v
             if v == 0:
-                self.held = True; self._press_t = self._raw_t
-                self._long_done = False
+                self.held = True
             else:
                 self.held = False
-                # после long-press или после hold+rotate клик НЕ генерируем
                 if not self._long_done and not self._mod_used:
                     evs.append(Event(EV_CLICK))
-        if self.held and not self._long_done and time.ticks_diff(now, self._press_t) >= self.long_ms:
+        if (self._sw_last == 0 and self.held and not self._long_done
+                and time.ticks_diff(now, self._press_t) >= self.long_ms):
             self._long_done = True
             evs.append(Event(EV_LONG, True))
         return evs
