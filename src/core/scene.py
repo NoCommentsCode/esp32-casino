@@ -22,6 +22,7 @@ class Ctx:
         self.rng = app.rng
         self.input = app.input
         self.wallet = app.wallet
+        self.pick = {}
 
     def goto(self, scene): self.app.nav("goto", scene)   # заменить стек
     def push(self, scene): self.app.nav("push", scene)   # поверх текущей

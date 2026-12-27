@@ -29,3 +29,4 @@ class Game:
     def draw(self, c): pass
     def skip(self): pass
     def on_event(self, ev): pass
+    def draw_bg(self, c): pass

@@ -27,7 +27,7 @@ class GameHost(Scene):
         w.bet = bet
         w.place(bet)
         self.bet = bet
-        gc.collect()                        # см. п.3
+        gc.collect()
         self.game.start(bet)
         self.phase = "play"
         self.t = 0
@@ -49,7 +49,7 @@ class GameHost(Scene):
                 else:
                     self.ctx.buzzer.beep(300, 120, 0)
                 self.phase = "over" if w.state() != "play" else "ready"
-                self.ctx.redraw()           # было: два ctx.invalidate(...)
+                self.ctx.redraw()
         elif self.phase == "over":
             if self.t >= config.TIMING["result_ms"]:
                 from scenes.gameover import GameOver
@@ -63,10 +63,16 @@ class GameHost(Scene):
             return
         if self.phase == "over":
             return
+        picks = self.meta.get("pick")
         if ev.kind == EV_LEFT or ev.kind == EV_RIGHT:
             d = 1 if ev.kind == EV_RIGHT else -1
-            w.bump(d, ev.mod, self.meta["min"], self.meta["max"])
-            self.ctx.invalidate(0, 0, 240, 24)
+            if picks and not ev.mod:
+                i = (self.ctx.pick.get(self.meta["id"], 0) + d) % len(picks)
+                self.ctx.pick[self.meta["id"]] = i
+                self.ctx.redraw()
+            else:
+                w.bump(d, ev.mod, self.meta["min"], self.meta["max"])
+                self.ctx.invalidate(0, 0, 240, 24)
         elif ev.kind == EV_CLICK:
             self._spin()
         elif ev.kind == EV_LONG:
@@ -87,13 +93,17 @@ class GameHost(Scene):
         c.fill(theme.BG)
         widgets.title(c, self.meta["title"])
         widgets.hud(c, self.ctx.wallet.balance, self.ctx.wallet.bet)
+        self.game.draw_bg(c)
         if self.phase == "play":
-            widgets.hints(c, "CLICK = SKIP SPIN")
+            widgets.hints(c, "CLICK = SKIP")
         else:
             if self.last is not None:
-                self.game.draw(c)        # неподвижные барабаны — часть статики
+                self.game.draw(c)
                 self._result_text(c)
-            widgets.hints(c, "ROTATE=BET  CLICK=SPIN", "HOLD=FAST   LONG=BACK")
+            if self.meta.get("pick"):
+                widgets.hints(c, "ROTATE=PICK  HOLD=BET", "CLICK=SPIN   LONG=BACK")
+            else:
+                widgets.hints(c, "ROTATE=BET  CLICK=SPIN", "HOLD=FAST   LONG=BACK")
 
     def draw(self, c):
         if self.phase == "play":

@@ -1,4 +1,3 @@
-# src/scenes/bet.py
 from core.scene import Scene
 from core.events import EV_LEFT, EV_RIGHT, EV_CLICK, EV_LONG
 from ui import theme, widgets
@@ -14,8 +13,14 @@ class Bet(Scene):
 
     def on_event(self, ev):
         w = self.ctx.wallet; mn = self.meta["min"]; mx = self.meta["max"]
-        if ev.kind == EV_RIGHT: w.bump(1, ev.mod, mn, mx)
-        elif ev.kind == EV_LEFT: w.bump(-1, ev.mod, mn, mx)
+        picks = self.meta.get("pick")
+        if ev.kind == EV_RIGHT or ev.kind == EV_LEFT:
+            d = 1 if ev.kind == EV_RIGHT else -1
+            if picks and not ev.mod:
+                i = (self.ctx.pick.get(self.meta["id"], 0) + d) % len(picks)
+                self.ctx.pick[self.meta["id"]] = i
+            else:
+                w.bump(d, ev.mod, mn, mx)
         elif ev.kind == EV_CLICK:
             if w.bet > 0:
                 if self.meta.get("ready"):
@@ -35,10 +40,17 @@ class Bet(Scene):
         w = self.ctx.wallet
         widgets.hud(c, w.balance, w.bet)
         widgets.big_value(c, "$%d" % w.bet)
-        hi = min(self.meta["max"], w.balance)
-        c.text(120, 146, "MIN $%d  MAX $%d" % (self.meta["min"], hi), theme.GREY, align="c")
-        if self.ctx.input.held:
-            c.text(120, 166, "FAST STEP $100", theme.GOLD, align="c")
+        picks = self.meta.get("pick")
+        if picks:
+            i = self.ctx.pick.get(self.meta["id"], 0)
+            c.text(120, 142, picks[i], theme.GOLD, scale=2, align="c")
+            c.text(120, 166, "ROTATE=PICK  HOLD=BET", theme.GREY, align="c")
+            widgets.hints(c, "CLICK=PLAY  LONG=BACK")
         else:
-            c.text(120, 166, "STEP $10", theme.GREY, align="c")
-        widgets.hints(c, "ROTATE=BET  HOLD=FAST", "CLICK=PLAY  LONG=BACK")
+            hi = min(self.meta["max"], w.balance)
+            c.text(120, 146, "MIN $%d  MAX $%d" % (self.meta["min"], hi), theme.GREY, align="c")
+            if self.ctx.input.held:
+                c.text(120, 166, "FAST STEP $100", theme.GOLD, align="c")
+            else:
+                c.text(120, 166, "STEP $10", theme.GREY, align="c")
+            widgets.hints(c, "ROTATE=BET  HOLD=FAST", "CLICK=PLAY  LONG=BACK")
