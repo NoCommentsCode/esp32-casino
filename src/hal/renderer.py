@@ -2,6 +2,7 @@
 # Кадр: рисуем только «грязные» полосы, отправляем только изменившийся прямоугольник.
 import framebuf
 from core import font
+from array import array
 
 
 def union(a, b):
@@ -17,6 +18,24 @@ def inter(a, b):
 
 
 _pals = {}
+_PA = array('h', [0] * 64)
+_PB = array('h', [0] * 64)
+
+
+def _clip_half(src, n, dst, bound, ge):
+    k = 0
+    for i in range(n):
+        x1 = src[2 * i]; y1 = src[2 * i + 1]
+        j = (i + 1) % n
+        x2 = src[2 * j]; y2 = src[2 * j + 1]
+        in1 = (y1 >= bound) if ge else (y1 <= bound)
+        in2 = (y2 >= bound) if ge else (y2 <= bound)
+        if in1:
+            dst[k] = x1; dst[k + 1] = y1; k += 2
+        if in1 != in2:
+            dst[k] = x1 + (x2 - x1) * (bound - y1) // (y2 - y1)
+            dst[k + 1] = bound; k += 2
+    return k // 2
 
 
 def _palette(fg, bg):
@@ -129,7 +148,7 @@ class Canvas:
                 self.pixel(x - dx, y + dy, col); self.pixel(x + dx, y + dy, col)
 
     def poly(self, coords, col, fill=True):
-        # coords: array('h', [x0,y0,x1,y1,...]) в глобальных координатах
+        n = len(coords) // 2
         x0 = x1 = coords[0]; y0 = y1 = coords[1]
         for i in range(2, len(coords), 2):
             x = coords[i]; y = coords[i + 1]
@@ -138,7 +157,20 @@ class Canvas:
             if y < y0: y0 = y
             elif y > y1: y1 = y
         self._touch(x0, y0, x1 + 1, y1 + 1)
-        if self._vis(y0, y1 + 1):
+        if not self._vis(y0, y1 + 1):
+            return
+        if fill and (y0 < self.cy0 or y1 >= self.cy1):
+            # обрезаем по вертикали полосы: poly иначе считает все строки bbox
+            for i in range(2 * n):
+                _PA[i] = coords[i]
+            m = _clip_half(_PA, n, _PB, self.cy0, True)
+            if m < 3:
+                return
+            m = _clip_half(_PB, m, _PA, self.cy1 - 1, False)
+            if m < 3:
+                return
+            self.fb.poly(-self.ox, -self.oy, memoryview(_PA)[:2 * m], col, True)
+        else:
             self.fb.poly(-self.ox, -self.oy, coords, col, fill)
 
     def blit(self, img, x, y, key=-1):
@@ -166,6 +198,12 @@ class Canvas:
                 self.fb.blit(font.glyph(ch, scale), x - self.ox, y - self.oy, key, pal)
             x += step
         return wd
+
+    def mono(self, img, x, y, col):
+        # моно-спрайт (1 бит) + палитра из двух цветов: 0 = прозрачный
+        self._touch(x, y, x + img[1], y + img[2])
+        if self._vis(y, y + img[2]):
+            self.fb.blit(img, x - self.ox, y - self.oy, 0, _palette(col, None))
 
 
 class Renderer:

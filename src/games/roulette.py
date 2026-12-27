@@ -2,7 +2,8 @@
 import math
 from array import array
 from games.base import Game, Outcome
-from ui import theme
+from ui import theme, rottext
+import config
 
 SECTORS = (0, 2, 0, 1, 0, 3, 0, 2, 0, 5, 0, 10)
 WEIGHTS = (9, 8, 9, 20, 9, 7, 9, 9, 8, 2, 9, 1)      # сумма 100 -> RTP 0.95
@@ -52,6 +53,8 @@ class Roulette(Game):
         target = (255.0 - STEP * self.outcome.detail["idx"]) % 360.0
         self.dist = TURNS * 360.0 + target
         self.rot = 0.0
+        if config.FEATURES.get("rot_text", True):
+            rottext.warm(("0", "1", "2", "3", "5", "10"))
 
     def update(self, dt):
         self.t += dt
@@ -89,7 +92,12 @@ class Roulette(Game):
             hot = self.done and i == win
             c.poly(_SEC, COL[m] if hot else FILL[m], True)
             x, y = self._xy(a0 + STEP / 2, R_LBL)
-            c.text(x, y - 4, str(m), theme.BG if hot else COL[m], align="c")
+            col = theme.BG if hot else COL[m]
+            if config.FEATURES.get("rot_text", True):
+                c.mono(rottext.get(str(m), a0 + STEP / 2 + 90.0),
+                        x - rottext.HALF, y - rottext.HALF, col)
+            else:
+                c.text(x, y - 4, str(m), col, align="c")
         if self.done:
             c.text(CX, CY - 4, str(SECTORS[win]), theme.BG, align="c")
 
