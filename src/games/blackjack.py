@@ -1,11 +1,13 @@
 # Блэкджек: одна колода на раунд, дилер добирает до 17, BJ 3:2, DOUBLE на первых двух картах.
 import framebuf
 from games.base import Game, Outcome
-from games.bjcore import new_deck, rank, suit, total, is_bj, payout, RANKS, SUITS
+from games.bjcore import new_deck, rank, suit, total, is_bj, payout, RANKS
 from core.events import EV_LEFT, EV_RIGHT, EV_CLICK
-from ui import theme
+from ui import theme, cards
 
-CARD_W, CARD_H, STEP_X, X0 = 32, 44, 26, 30
+CARD_W, CARD_H = cards.CARD_W, cards.CARD_H
+STEP_X, X0 = 28, 26
+FIELD_W = 206                                  # от X0 до правого края поля
 DEALER_Y, PLAYER_Y, ACT_Y = 54, 112, 172
 DEAL_MS, DEALER_MS = 160, 380
 ACTIONS = ("HIT", "STAND", "DOUBLE")
@@ -20,9 +22,15 @@ def _mono(text):
     return (buf, wd, 8, framebuf.MONO_HLSB)
 
 
-_RANK = [_mono(r) for r in RANKS]
-_SUIT = [_mono(s) for s in SUITS]
+_RANK = [cards.rank_sprite(r) for r in RANKS]
 _ACT = [_mono(a) for a in ACTIONS]
+
+
+def _step(n):
+    if n <= 1:
+        return STEP_X
+    s = (FIELD_W - CARD_W) // (n - 1)
+    return STEP_X if s >= STEP_X else s        # длинная рука — веер плотнее
 
 
 class Blackjack(Game):
@@ -126,29 +134,28 @@ class Blackjack(Game):
 
     def skip(self):
         pass                        # решения игрока пропускать нельзя
-
+    
     def _card(self, c, card, x, y, face):
         if not face:
-            c.fill_rect(x, y, CARD_W, CARD_H, theme.PANEL)
-            c.rect(x, y, CARD_W, CARD_H, theme.GOLD_D)
-            c.rect(x + 3, y + 3, CARD_W - 6, CARD_H - 6, theme.GOLD_D)
+            cards.draw_back(c, x, y)
             return
-        c.fill_rect(x, y, CARD_W, CARD_H, theme.WHITE)
-        c.rect(x, y, CARD_W, CARD_H, theme.GREY)
         s = suit(card)
         col = theme.RED if s == 1 or s == 2 else theme.BG
-        c.mono(_RANK[rank(card)], x + 3, y + 3, col)
-        c.mono(_SUIT[s], x + CARD_W - 11, y + CARD_H - 11, col)
+        cards.draw_face(c, x, y, _RANK[rank(card)], s, col)
 
     def draw_bg(self, c):
         c.text(4, DEALER_Y + 4, "D", theme.GREY)
         c.text(4, PLAYER_Y + 4, "P", theme.GREY)
 
     def draw(self, c):
+        n = len(self.dealer)
+        st = _step(n)
         for i, card in enumerate(self.dealer):
-            self._card(c, card, X0 + i * STEP_X, DEALER_Y, not (self.hidden and i == 1))
+            self._card(c, card, X0 + i * st, DEALER_Y, not (self.hidden and i == 1))
+        n = len(self.player)
+        st = _step(n)
         for i, card in enumerate(self.player):
-            self._card(c, card, X0 + i * STEP_X, PLAYER_Y, True)
+            self._card(c, card, X0 + i * st, PLAYER_Y, True)
         dt = "?" if self.hidden else str(total(self.dealer))
         c.text(4, DEALER_Y + 18, dt, theme.GREY)
         c.text(4, PLAYER_Y + 18, str(total(self.player)), theme.GOLD)
