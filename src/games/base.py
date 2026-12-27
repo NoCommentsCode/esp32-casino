@@ -18,6 +18,7 @@ class Game:
     id = "base"; title = "BASE"; icon = None
     min_bet = 10; max_bet = 500
     interactive = False
+    hint_play = "CLICK = SKIP"
 
     def __init__(self, ctx):
         self.ctx = ctx

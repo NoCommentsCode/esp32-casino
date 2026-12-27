@@ -58,7 +58,9 @@ class GameHost(Scene):
     def on_event(self, ev):
         w = self.ctx.wallet
         if self.phase == "play":
-            if ev.kind == EV_CLICK:
+            if self.game.interactive:
+                self.game.on_event(ev)
+            elif ev.kind == EV_CLICK:
                 self.game.skip()
             return
         if self.phase == "over":
@@ -98,7 +100,7 @@ class GameHost(Scene):
         widgets.hud(c, self.ctx.wallet.balance, self.ctx.wallet.bet)
         self.game.draw_bg(c)
         if self.phase == "play":
-            widgets.hints(c, "CLICK = SKIP")
+            widgets.hints(c, self.game.hint_play)
         else:
             if self.last is not None:
                 self.game.draw(c)
