@@ -69,7 +69,7 @@ class GameHost(Scene):
             if picks and not ev.mod:
                 i = (self.ctx.pick.get(self.meta["id"], 0) + d) % len(picks)
                 self.ctx.pick[self.meta["id"]] = i
-                self.ctx.redraw()
+                self.ctx.invalidate(0, 50, 240, 140)   # было: self.ctx.redraw()
             else:
                 if picks:
                     w.bump_accel(d, self.meta["min"], self.meta["max"])

@@ -1,6 +1,7 @@
-# Колесо фортуны: призы закрашены, нули — фон. Целые числа вместо float в кадре.
+# Колесо фортуны: призы закрашены, нули — фон, цифры видны и в движении.
 import math
 from array import array
+import framebuf
 import config
 from games.base import Game, Outcome
 from ui import theme
@@ -33,10 +34,19 @@ def _ring(r, n):
     return a
 
 
+def _label(text):
+    w = len(text) * 8
+    buf = bytearray(((w + 7) // 8) * 8)
+    fb = framebuf.FrameBuffer(buf, w, 8, framebuf.MONO_HLSB)
+    fb.text(text, 0, 0, 1)
+    return (buf, w, 8, framebuf.MONO_HLSB)
+
+
 _RIM = _ring(R, 24)
 _HUB = _ring(11, 12)
 _PTR = array('h', [CX - 6, CY - R - 18, CX + 6, CY - R - 18, CX, CY - R - 4])
 _SEC = array('h', [0] * 8)
+_LBL = {m: _label(str(m)) for m in (0, 1, 2, 3, 5, 10)}
 
 
 class Roulette(Game):
@@ -61,7 +71,7 @@ class Roulette(Game):
         if u > 1024:
             u = 1024
         inv = 1024 - u
-        e = 1024 - (inv * inv // 1024) * inv // 1024     # ease-out cubic на целых
+        e = 1024 - (inv * inv // 1024) * inv // 1024
         self.rot = self.dist * e // 1024
         self.done = u >= 1024
         return self.done
@@ -76,29 +86,30 @@ class Roulette(Game):
         return CX + (r * _COS[a] >> 10), CY + (r * _SIN[a] >> 10)
 
     def draw_bg(self, c):
-        c.poly(_RIM, theme.GOLD_D)
-        c.poly(_HUB, theme.GOLD_D, True)
         c.poly(_PTR, theme.GOLD, True)
 
     def draw(self, c):
         win = self.outcome.detail["idx"]
         zeros = config.FEATURES.get("wheel_zero_fill", False)
         for i in range(N):
+            a0 = i * STEP + self.rot
             m = SECTORS[i]
             hot = self.done and i == win
-            if m == 0 and not zeros and not hot:
-                continue                       # нулевой сектор — просто фон
-            a0 = i * STEP + self.rot
-            x0, y0 = self._xy(a0, R - 1)
-            xm, ym = self._xy(a0 + STEP // 2, R - 1)
-            x1, y1 = self._xy(a0 + STEP, R - 1)
-            _SEC[0] = CX; _SEC[1] = CY
-            _SEC[2] = x0; _SEC[3] = y0
-            _SEC[4] = xm; _SEC[5] = ym
-            _SEC[6] = x1; _SEC[7] = y1
-            c.poly(_SEC, COL[m] if hot else FILL.get(m, theme.PANEL), True)
-            x, y = self._xy(a0 + STEP // 2, R_LBL)
-            c.text(x, y - 4, str(m), theme.BG if hot else COL[m], align="c")
+            lx, ly = self._xy(a0 + STEP // 2, R_LBL)
+            if m != 0 or zeros or hot:
+                ex, ey = self._xy(a0, R - 1)
+                mx, my = self._xy(a0 + STEP // 2, R - 1)
+                nx, ny = self._xy(a0 + STEP, R - 1)
+                _SEC[0] = CX; _SEC[1] = CY
+                _SEC[2] = ex; _SEC[3] = ey
+                _SEC[4] = mx; _SEC[5] = my
+                _SEC[6] = nx; _SEC[7] = ny
+                c.poly(_SEC, COL[m] if hot else FILL.get(m, theme.PANEL), True)
+            spr = _LBL[m]
+            col = theme.BG if hot else COL[m]
+            c.mono(spr, lx - spr[1] // 2, ly - 4, col)
+        c.poly(_RIM, theme.GOLD_D, False)
+        c.poly(_HUB, theme.GOLD_D, True)
         if self.done:
             c.text(CX, CY - 4, str(SECTORS[win]), theme.BG, align="c")
 

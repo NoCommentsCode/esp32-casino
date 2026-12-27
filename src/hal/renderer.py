@@ -1,8 +1,9 @@
-# Один буфер 240x(240/bands): bands=4 -> 28.8 КБ, bands=1 -> полный framebuffer 115 КБ.
-# Кадр: рисуем только «грязные» полосы, отправляем только изменившийся прямоугольник.
+# Один буфер 240x(240/bands). Кадр: рисуем только «грязные» полосы.
+# Горячие примитивы помечены @micropython.native (проверено на ESP32-C3).
 import framebuf
-from core import font
+import micropython
 from array import array
+from core import font
 
 
 def union(a, b):
@@ -18,28 +19,10 @@ def inter(a, b):
 
 
 _pals = {}
-_PA = array('h', [0] * 64)
-_PB = array('h', [0] * 64)
-
-
-def _clip_half(src, n, dst, bound, ge):
-    k = 0
-    for i in range(n):
-        x1 = src[2 * i]; y1 = src[2 * i + 1]
-        j = (i + 1) % n
-        x2 = src[2 * j]; y2 = src[2 * j + 1]
-        in1 = (y1 >= bound) if ge else (y1 <= bound)
-        in2 = (y2 >= bound) if ge else (y2 <= bound)
-        if in1:
-            dst[k] = x1; dst[k + 1] = y1; k += 2
-        if in1 != in2:
-            dst[k] = x1 + (x2 - x1) * (bound - y1) // (y2 - y1)
-            dst[k + 1] = bound; k += 2
-    return k // 2
 
 
 def _palette(fg, bg):
-    d = _pals.get(fg)                 # вложенные словари вместо кортежа-ключа
+    d = _pals.get(fg)
     if d is None:
         d = {}
         _pals[fg] = d
@@ -66,13 +49,33 @@ def _circle_spans(r):
     return s
 
 
+_PA = array('h', [0] * 64)
+_PB = array('h', [0] * 64)
+
+
+def _clip_half(src, n, dst, bound, ge):
+    k = 0
+    for i in range(n):
+        x1 = src[2 * i]; y1 = src[2 * i + 1]
+        j = (i + 1) % n
+        x2 = src[2 * j]; y2 = src[2 * j + 1]
+        in1 = (y1 >= bound) if ge else (y1 <= bound)
+        in2 = (y2 >= bound) if ge else (y2 <= bound)
+        if in1:
+            dst[k] = x1; dst[k + 1] = y1; k += 2
+        if in1 != in2:
+            dst[k] = x1 + (x2 - x1) * (bound - y1) // (y2 - y1)
+            dst[k + 1] = bound; k += 2
+    return k // 2
+
+
 class Canvas:
     def __init__(self, w, h, bh, bg=0):
         self.w, self.h, self.bh, self.bg = w, h, bh, bg
         self.fb = None; self.buf = None; self.stride = w
         self.ox = 0; self.oy = 0; self.band_oy = 0
         self.vw = w; self.vh = bh
-        self.t = None; self.assets = None
+        self.assets = None
         self._stack = []; self._views = {}
         self.cx0 = 0; self.cy0 = 0; self.cx1 = w; self.cy1 = h
         self.tx0 = 0; self.ty0 = 0; self.tx1 = 0; self.ty1 = 0
@@ -83,7 +86,7 @@ class Canvas:
         self.vw = self.w; self.vh = self.bh
         self.cx0 = 0; self.cy0 = 0; self.cx1 = self.w; self.cy1 = self.h
         self.tx0 = 0; self.ty0 = 0; self.tx1 = 0; self.ty1 = 0
-        self.t = None; self._stack = []
+        self._stack = []
 
     def push_clip(self, x, y, wd, ht):
         self._stack.append((self.fb, self.ox, self.oy, self.vw, self.vh,
@@ -100,7 +103,8 @@ class Canvas:
             off = ((y0 - self.band_oy) * self.stride + x0) * 2
             v = framebuf.FrameBuffer(memoryview(self.buf)[off:], x1 - x0, y1 - y0,
                                      framebuf.RGB565, self.stride)
-            if len(self._views) > 24: self._views.clear()
+            if len(self._views) > 24:
+                self._views.clear()
             self._views[key] = v
         self.fb = v; self.ox = x0; self.oy = y0; self.vw = x1 - x0; self.vh = y1 - y0
         self.cx0 = x0; self.cy0 = y0; self.cx1 = x1; self.cy1 = y1
@@ -110,6 +114,7 @@ class Canvas:
             (self.fb, self.ox, self.oy, self.vw, self.vh,
              self.cx0, self.cy0, self.cx1, self.cy1) = self._stack.pop()
 
+    @micropython.native
     def _touch(self, x0, y0, x1, y1):
         if x0 < self.cx0: x0 = self.cx0
         if y0 < self.cy0: y0 = self.cy0
@@ -125,43 +130,70 @@ class Canvas:
             if x1 > self.tx1: self.tx1 = x1
             if y1 > self.ty1: self.ty1 = y1
 
+    @property
+    def t(self):
+        if self.tx1 <= self.tx0:
+            return None
+        return (self.tx0, self.ty0, self.tx1, self.ty1)
+
+    @t.setter
+    def t(self, v):
+        self.tx0 = 0; self.ty0 = 0; self.tx1 = 0; self.ty1 = 0
+
+    @micropython.native
     def _vis(self, y0, y1):
         if self.vw <= 0 or self.vh <= 0:
             return False
         return y1 > self.oy and y0 < self.oy + self.vh
 
+    @micropython.native
     def fill(self, col=None):
         if self.vw <= 0 or self.vh <= 0:
             return
         self.fb.fill(self.bg if col is None else col)
         self._touch(self.ox, self.oy, self.ox + self.vw, self.oy + self.vh)
 
+    @micropython.native
     def pixel(self, x, y, col):
         self._touch(x, y, x + 1, y + 1)
-        if self._vis(y, y + 1): self.fb.pixel(x - self.ox, y - self.oy, col)
+        if self._vis(y, y + 1):
+            self.fb.pixel(x - self.ox, y - self.oy, col)
 
+    @micropython.native
     def hline(self, x, y, n, col):
         self._touch(x, y, x + n, y + 1)
-        if self._vis(y, y + 1): self.fb.hline(x - self.ox, y - self.oy, n, col)
+        if self._vis(y, y + 1):
+            self.fb.hline(x - self.ox, y - self.oy, n, col)
 
+    @micropython.native
     def vline(self, x, y, n, col):
         self._touch(x, y, x + 1, y + n)
-        if self._vis(y, y + n): self.fb.vline(x - self.ox, y - self.oy, n, col)
+        if self._vis(y, y + n):
+            self.fb.vline(x - self.ox, y - self.oy, n, col)
 
+    @micropython.native
     def line(self, x0, y0, x1, y1, col):
-        ya, yb = min(y0, y1), max(y0, y1) + 1
-        self._touch(min(x0, x1), ya, max(x0, x1) + 1, yb)
+        ya = y0 if y0 < y1 else y1
+        yb = (y1 if y0 < y1 else y0) + 1
+        xa = x0 if x0 < x1 else x1
+        xb = (x1 if x0 < x1 else x0) + 1
+        self._touch(xa, ya, xb, yb)
         if self._vis(ya, yb):
             self.fb.line(x0 - self.ox, y0 - self.oy, x1 - self.ox, y1 - self.oy, col)
 
+    @micropython.native
     def rect(self, x, y, wd, ht, col):
         self._touch(x, y, x + wd, y + ht)
-        if self._vis(y, y + ht): self.fb.rect(x - self.ox, y - self.oy, wd, ht, col)
+        if self._vis(y, y + ht):
+            self.fb.rect(x - self.ox, y - self.oy, wd, ht, col)
 
+    @micropython.native
     def fill_rect(self, x, y, wd, ht, col):
         self._touch(x, y, x + wd, y + ht)
-        if self._vis(y, y + ht): self.fb.fill_rect(x - self.ox, y - self.oy, wd, ht, col)
+        if self._vis(y, y + ht):
+            self.fb.fill_rect(x - self.ox, y - self.oy, wd, ht, col)
 
+    @micropython.native
     def circle(self, x, y, r, col, fill=True):
         self._touch(x - r, y - r, x + r + 1, y + r + 1)
         if not self._vis(y - r, y + r + 1):
@@ -178,6 +210,7 @@ class Canvas:
                 self.pixel(x + dx, yy, col)
                 yy += 1
 
+    @micropython.native
     def poly(self, coords, col, fill=True):
         n = len(coords) // 2
         x0 = x1 = coords[0]; y0 = y1 = coords[1]
@@ -191,7 +224,6 @@ class Canvas:
         if not self._vis(y0, y1 + 1):
             return
         if fill and (y0 < self.cy0 or y1 >= self.cy1):
-            # обрезаем по вертикали полосы: poly иначе считает все строки bbox
             for i in range(2 * n):
                 _PA[i] = coords[i]
             m = _clip_half(_PA, n, _PB, self.cy0, True)
@@ -204,23 +236,35 @@ class Canvas:
         else:
             self.fb.poly(-self.ox, -self.oy, coords, col, fill)
 
+    @micropython.native
     def blit(self, img, x, y, key=-1):
-        if img is None: return
+        if img is None:
+            return
         self._touch(x, y, x + img[1], y + img[2])
-        if self._vis(y, y + img[2]): self.fb.blit(img, x - self.ox, y - self.oy, key)
+        if self._vis(y, y + img[2]):
+            self.fb.blit(img, x - self.ox, y - self.oy, key)
+
+    @micropython.native
+    def mono(self, img, x, y, col):
+        self._touch(x, y, x + img[1], y + img[2])
+        if self._vis(y, y + img[2]):
+            self.fb.blit(img, x - self.ox, y - self.oy, 0, _palette(col, None))
 
     def sprite(self, name, x, y, key=None):
-        if self.assets is None: return
+        if self.assets is None:
+            return
         from ui import theme
         self.blit(self.assets.get(name), x, y, theme.TRANS if key is None else key)
 
+    @micropython.native
     def text(self, x, y, s, col, scale=1, align="l", bg=None, spacing=1):
         wd = font.width(s, scale, spacing)
         if align == "c": x -= wd // 2
         elif align == "r": x -= wd
         x0 = x
         self._touch(x0, y, x0 + wd, y + 8 * scale)
-        if not self._vis(y, y + 8 * scale): return wd
+        if not self._vis(y, y + 8 * scale):
+            return wd
         pal = _palette(col, bg)
         key = 0 if bg is None else -1
         step = (8 + spacing) * scale
@@ -229,22 +273,6 @@ class Canvas:
                 self.fb.blit(font.glyph(ch, scale), x - self.ox, y - self.oy, key, pal)
             x += step
         return wd
-
-    def mono(self, img, x, y, col):
-        # моно-спрайт (1 бит) + палитра из двух цветов: 0 = прозрачный
-        self._touch(x, y, x + img[1], y + img[2])
-        if self._vis(y, y + img[2]):
-            self.fb.blit(img, x - self.ox, y - self.oy, 0, _palette(col, None))
-
-    @property
-    def t(self):
-        if self.tx1 <= self.tx0:
-            return None
-        return (self.tx0, self.ty0, self.tx1, self.ty1)
-
-    @t.setter
-    def t(self, v):
-        self.tx0 = 0; self.ty0 = 0; self.tx1 = 0; self.ty1 = 0
 
 
 class Renderer:
@@ -273,8 +301,8 @@ class Renderer:
         self.fb.fill(self.bg)
         c = self.canvas
         c.bind(self.fb, i * self.bh, self.buf, self.d.w)
-        scene.draw_static(c)      # статика рисуется ВСЕГДА
-        c.t = None                # но в dirty не попадает
+        scene.draw_static(c)
+        c.t = None
         scene.draw(c)
         return c.t
 
@@ -288,12 +316,10 @@ class Renderer:
                 self._send(self._band(i), i * self.bh)
             self.dirty = touch; self.last_bands = self.n
             return
-
         dirty = union(self.dirty, self.pending)
         self.pending = None
         todo = [i for i in range(self.n) if inter(dirty, self._band(i))]
         first = todo[0] if todo else 0
-        # первая полоса рисуется всегда: её draw() даёт полный список touches кадра
         touch = self._paint(scene, first)
         area = union(dirty, touch)
         sent = 0
@@ -301,7 +327,8 @@ class Renderer:
         if a:
             self._send(a, first * self.bh); sent += 1
         for i in range(self.n):
-            if i == first: continue
+            if i == first:
+                continue
             a = inter(area, self._band(i))
             if a:
                 self._paint(scene, i)
