@@ -87,6 +87,8 @@ class Canvas:
         return y1 > self.oy and y0 < self.oy + self.vh
 
     def fill(self, col=None):
+        if self.vw <= 0 or self.vh <= 0:
+            return
         self.fb.fill(self.bg if col is None else col)
         self._touch(self.ox, self.oy, self.ox + self.vw, self.oy + self.vh)
 
