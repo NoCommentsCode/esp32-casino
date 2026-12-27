@@ -128,6 +128,19 @@ class Canvas:
             else:
                 self.pixel(x - dx, y + dy, col); self.pixel(x + dx, y + dy, col)
 
+    def poly(self, coords, col, fill=True):
+        # coords: array('h', [x0,y0,x1,y1,...]) в глобальных координатах
+        x0 = x1 = coords[0]; y0 = y1 = coords[1]
+        for i in range(2, len(coords), 2):
+            x = coords[i]; y = coords[i + 1]
+            if x < x0: x0 = x
+            elif x > x1: x1 = x
+            if y < y0: y0 = y
+            elif y > y1: y1 = y
+        self._touch(x0, y0, x1 + 1, y1 + 1)
+        if self._vis(y0, y1 + 1):
+            self.fb.poly(-self.ox, -self.oy, coords, col, fill)
+
     def blit(self, img, x, y, key=-1):
         if img is None: return
         self._touch(x, y, x + img[1], y + img[2])

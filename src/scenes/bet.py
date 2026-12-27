@@ -20,7 +20,10 @@ class Bet(Scene):
                 i = (self.ctx.pick.get(self.meta["id"], 0) + d) % len(picks)
                 self.ctx.pick[self.meta["id"]] = i
             else:
-                w.bump(d, ev.mod, mn, mx)
+                if picks:
+                    w.bump_accel(d, mn, mx)
+                else:
+                    w.bump(d, ev.mod, mn, mx)
         elif ev.kind == EV_CLICK:
             if w.bet > 0:
                 if self.meta.get("ready"):

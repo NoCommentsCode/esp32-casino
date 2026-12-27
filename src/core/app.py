@@ -41,7 +41,7 @@ class App:
         from scenes.splash import Splash
         self._nav = [("goto", Splash())]
         self.frame_ms = 1000 // config.TIMING["fps"]
-        self._n = 0; self._acc = 0; self._worst = 0
+        self._n = 0; self._acc = 0; self._worst = 0; self._bands = 0
 
     @property
     def top(self):
@@ -87,12 +87,13 @@ class App:
                 spent = time.ticks_diff(time.ticks_ms(), t0)
                 if config.FEATURES["log_fps"]:
                     self._n += 1; self._acc += spent
+                    self._bands += self.renderer.last_bands
                     if spent > self._worst: self._worst = spent
                     if self._n >= 50:
-                        print("fps: avg %.1f ms, worst %d ms, bands %d, free %d" %
-                              (self._acc / self._n, self._worst,
-                               self.renderer.last_bands, gc.mem_free()))
-                        self._n = 0; self._acc = 0; self._worst = 0
+                        print("fps: avg %.1f ms, worst %d ms, bands/frame %.1f, free %d" %
+                                (self._acc / self._n, self._worst,
+                                self._bands / self._n, gc.mem_free()))
+                        self._n = 0; self._acc = 0; self._worst = 0; self._bands = 0
                 time.sleep_ms(max(1, self.frame_ms - spent))
         except KeyboardInterrupt:
             self.buzzer.stop(); print("stopped by user")

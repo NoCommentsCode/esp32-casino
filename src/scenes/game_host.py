@@ -71,7 +71,10 @@ class GameHost(Scene):
                 self.ctx.pick[self.meta["id"]] = i
                 self.ctx.redraw()
             else:
-                w.bump(d, ev.mod, self.meta["min"], self.meta["max"])
+                if picks:
+                    w.bump_accel(d, self.meta["min"], self.meta["max"])
+                else:
+                    w.bump(d, ev.mod, self.meta["min"], self.meta["max"])
                 self.ctx.invalidate(0, 0, 240, 24)
         elif ev.kind == EV_CLICK:
             self._spin()

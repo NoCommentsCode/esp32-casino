@@ -1,3 +1,5 @@
+import time
+
 class Wallet:
     def __init__(self, cfg):
         self.start = cfg["start"]; self.goal = cfg["goal"]
@@ -7,6 +9,9 @@ class Wallet:
         self.bet = cfg["bet_default"]
         self.peak = self.start
         self.rounds = 0
+        self._acc_n = 0
+        self._acc_dir = 0
+        self._acc_t = 0
 
     def reset(self):
         self.balance = self.start; self.peak = self.start; self.rounds = 0
@@ -22,6 +27,18 @@ class Wallet:
     def bump(self, direction, fast=False, gmin=None, gmax=None):
         s = self.step_fast if fast else self.step
         self.bet = self.clamp(self.bet + direction * s, gmin, gmax)
+        return self.bet
+
+    def bump_accel(self, d, gmin=None, gmax=None):
+        """Медленно крутишь -> шаг 10; продолжаешь -> 50; ещё быстрее -> 100."""
+        now = time.ticks_ms()
+        if d != self._acc_dir or time.ticks_diff(now, self._acc_t) > 500:
+            self._acc_n = 0
+        self._acc_dir = d
+        self._acc_t = now
+        self._acc_n += 1
+        s = self.step if self._acc_n <= 4 else (50 if self._acc_n <= 10 else self.step_fast)
+        self.bet = self.clamp(self.bet + d * s, gmin, gmax)
         return self.bet
 
     def set_bet(self, bet, gmin=None, gmax=None):
