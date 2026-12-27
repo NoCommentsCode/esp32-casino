@@ -27,7 +27,8 @@ class GameHost(Scene):
         w.bet = bet
         w.place(bet)
         self.bet = bet
-        gc.collect()
+        if gc.mem_free() < 30000:
+            gc.collect()
         self.game.start(bet)
         self.phase = "play"
         self.t = 0
@@ -66,12 +67,12 @@ class GameHost(Scene):
         picks = self.meta.get("pick")
         if ev.kind == EV_LEFT or ev.kind == EV_RIGHT:
             d = 1 if ev.kind == EV_RIGHT else -1
-            if picks and not ev.mod:
+            if picks and ev.mod:                       # удержание = выбор лошади
                 i = (self.ctx.pick.get(self.meta["id"], 0) + d) % len(picks)
                 self.ctx.pick[self.meta["id"]] = i
                 self.ctx.redraw()
-            else:
-                w.bump(d, ev.mod, self.meta["min"], self.meta["max"])
+            else:                                      # вращение = ставка (fast при рывке)
+                w.bump(d, ev.mod or ev.fast, self.meta["min"], self.meta["max"])
                 self.ctx.invalidate(0, 0, 240, 24)
         elif ev.kind == EV_CLICK:
             self._spin()
@@ -101,7 +102,7 @@ class GameHost(Scene):
                 self.game.draw(c)
                 self._result_text(c)
             if self.meta.get("pick"):
-                widgets.hints(c, "ROTATE=PICK  HOLD=BET", "CLICK=SPIN   LONG=BACK")
+                widgets.hints(c, "ROTATE=BET  HOLD=HORSE", "CLICK=SPIN  LONG=BACK")
             else:
                 widgets.hints(c, "ROTATE=BET  CLICK=SPIN", "HOLD=FAST   LONG=BACK")
 

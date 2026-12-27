@@ -19,7 +19,7 @@ DISPLAY = {
     "backlight": 90,
 }
 
-INPUT = {"long_ms": 700, "debounce_ms": 3, "invert_dir": False, "enc_steps": 4}
+INPUT = {"long_ms": 700, "debounce_ms": 3, "invert_dir": False, "enc_steps": 4, "accel": 3}
 
 ECONOMY = {"start": 1000, "goal": 5000,
            "bet_default": 10, "bet_min": 10, "bet_max": 500,

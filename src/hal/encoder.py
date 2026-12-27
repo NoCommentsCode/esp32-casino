@@ -28,6 +28,7 @@ class Encoder:
         self.raw_edges = 0
         self.a.irq(trigger=Pin.IRQ_RISING | Pin.IRQ_FALLING, handler=self._irq)
         self.b.irq(trigger=Pin.IRQ_RISING | Pin.IRQ_FALLING, handler=self._irq)
+        self.accel = cfg.get("accel", 3)
 
     def _irq(self, pin):
         s = (self.a.value() << 1) | self.b.value()
@@ -51,6 +52,7 @@ class Encoder:
 
     def poll(self):
         evs = []
+        fast = abs(self._steps) >= self.accel
         while self._steps:
             if self._steps > 0:
                 self._steps -= 1; d = 1
@@ -58,7 +60,7 @@ class Encoder:
                 self._steps += 1; d = -1
             if self.invert: d = -d
             if self.held: self._mod_used = True
-            evs.append(Event(EV_RIGHT if d > 0 else EV_LEFT, self.held))
+            evs.append(Event(EV_RIGHT if d > 0 else EV_LEFT, self.held, fast))
         v = self.sw.value()
         now = time.ticks_ms()
         if v != self._raw:

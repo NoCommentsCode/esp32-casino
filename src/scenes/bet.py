@@ -16,11 +16,11 @@ class Bet(Scene):
         picks = self.meta.get("pick")
         if ev.kind == EV_RIGHT or ev.kind == EV_LEFT:
             d = 1 if ev.kind == EV_RIGHT else -1
-            if picks and not ev.mod:
+            if picks and ev.mod:
                 i = (self.ctx.pick.get(self.meta["id"], 0) + d) % len(picks)
                 self.ctx.pick[self.meta["id"]] = i
             else:
-                w.bump(d, ev.mod, mn, mx)
+                w.bump(d, ev.mod or ev.fast, mn, mx)
         elif ev.kind == EV_CLICK:
             if w.bet > 0:
                 if self.meta.get("ready"):
@@ -44,7 +44,7 @@ class Bet(Scene):
         if picks:
             i = self.ctx.pick.get(self.meta["id"], 0)
             c.text(120, 142, picks[i], theme.GOLD, scale=2, align="c")
-            c.text(120, 166, "ROTATE=PICK  HOLD=BET", theme.GREY, align="c")
+            c.text(120, 166, "ROTATE=BET  HOLD=HORSE", theme.GREY, align="c")
             widgets.hints(c, "CLICK=PLAY  LONG=BACK")
         else:
             hi = min(self.meta["max"], w.balance)

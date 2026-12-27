@@ -1,18 +1,54 @@
-# Колесо фортуны: 12 секторов, взвешенные вероятности -> RTP 0.95.
+# Колесо предрендерится один раз в GS4-спрайт (5 КБ), за кадр двигается только стрелка.
 import math
+import framebuf
 from games.base import Game, Outcome
 from ui import theme
 
 SECTORS = (0, 2, 0, 1, 0, 3, 0, 2, 0, 5, 0, 10)
-WEIGHTS = (9, 8, 9, 20, 9, 7, 9, 9, 8, 2, 9, 1)      # сумма 100
+WEIGHTS = (9, 8, 9, 20, 9, 7, 9, 9, 8, 2, 9, 1)      # сумма 100 -> RTP 0.95
 N = 12
-STEP = 360.0 / N
-CX, CY, R = 120, 118, 56
-R_LBL = 40
+STEP = 30.0
+CX, CY, R = 120, 120, 50
+R_LBL = 34
 SPIN_MS = 2600
 TURNS = 3
-COL = {0: theme.GREY, 1: theme.CYAN, 2: theme.GREEN, 3: theme.GOLD,
-       5: theme.ORANGE, 10: theme.RED}
+
+PAL = (theme.BG, theme.GREY, theme.CYAN, theme.GREEN, theme.GOLD,
+       theme.ORANGE, theme.RED, theme.GOLD_D, theme.PANEL)
+IDX = {0: 1, 1: 2, 2: 3, 3: 4, 5: 5, 10: 6}
+_wheel = None
+
+
+def _xy(ang, r):
+    a = math.radians(ang)
+    return int(CX + r * math.cos(a)), int(CY + r * math.sin(a))
+
+
+def wheel():
+    global _wheel
+    if _wheel is not None:
+        return _wheel
+    from hal.renderer import Canvas
+    size = 2 * R
+    buf = bytearray(size * size // 2)                  # GS4_HMSB: 4 бита на пиксель
+    fb = framebuf.FrameBuffer(buf, size, size, framebuf.GS4_HMSB)
+    c = Canvas(size, size, size, 0)
+    c.bind(fb, 0, buf, size)
+    c.fill(0)
+    for i in range(N):                                 # веер линий = залитый сектор
+        col = IDX[SECTORS[i]]
+        for k in range(31):
+            a = math.radians(i * STEP + k)
+            c.line(R, R, int(R + (R - 1) * math.cos(a)), int(R + (R - 1) * math.sin(a)), col)
+    c.circle(R, R, R - 1, 7, fill=False)               # обод
+    pal = framebuf.FrameBuffer(bytearray(32), 16, 1, framebuf.RGB565)
+    for i, v in enumerate(PAL):
+        pal.pixel(i, 0, v)
+    _wheel = ((buf, size, size, framebuf.GS4_HMSB), pal)
+    return _wheel
+
+
+POS = tuple(_xy(i * STEP + STEP / 2, R_LBL) for i in range(N))
 
 
 class Roulette(Game):
@@ -25,18 +61,18 @@ class Roulette(Game):
         return Outcome(bet, bet * m, detail={"idx": idx, "mult": m})
 
     def start(self, bet):
+        wheel()                                        # однократно ~50-100 мс
         self.outcome = self.resolve(bet, self.ctx.rng)
         self.t = 0
         self.done = False
-        # указатель сверху = 270 градусов; центр сектора i = i*30 + 15
-        target = (255.0 - STEP * self.outcome.detail["idx"]) % 360.0
+        target = (STEP * self.outcome.detail["idx"] - 255.0) % 360.0
         self.dist = TURNS * 360.0 + target
         self.rot = 0.0
 
     def update(self, dt):
         self.t += dt
         u = min(1.0, self.t / SPIN_MS)
-        self.rot = self.dist * (1.0 - (1.0 - u) ** 3)     # ease-out cubic
+        self.rot = self.dist * (1.0 - (1.0 - u) ** 3)
         self.done = u >= 1.0
         return self.done
 
@@ -45,36 +81,26 @@ class Roulette(Game):
         self.rot = self.dist
         self.done = True
 
-    def _xy(self, ang, r):
-        a = math.radians(ang)
-        return int(CX + r * math.cos(a)), int(CY + r * math.sin(a))
-
     def draw_bg(self, c):
-        prev = None
-        for k in range(25):                 # обод 24-гранником: 24 отрезка вместо ~250 пикселей
-            p = self._xy(k * 15.0, R)
-            if prev is not None:
-                c.line(prev[0], prev[1], p[0], p[1], theme.GOLD_D)
-            prev = p
-        c.circle(CX, CY, 12, theme.GOLD_D)              # ступица
-        for k in range(6):                              # указатель сверху внутри обода
-            c.hline(CX - k, CY - R + 2 + k, 2 * k + 1, theme.GOLD)
+        img, pal = wheel()
+        c.blit(img, CX - R, CY - R, -1, pal)
+        for i in range(N):
+            x, y = POS[i]
+            m = SECTORS[i]
+            c.text(x, y - 4, str(m), theme.WHITE if m == 0 else theme.BG, align="c")
+        c.circle(CX, CY, 11, theme.PANEL)
+        if self.done:
+            c.text(CX, CY - 4, str(SECTORS[self.outcome.detail["idx"]]), theme.GOLD, align="c")
 
     def draw(self, c):
-        win = self.outcome.detail["idx"]
-        for i in range(N):
-            a = i * STEP + self.rot
-            x0, y0 = self._xy(a, 14)
-            x1, y1 = self._xy(a, R - 2)
-            c.line(x0, y0, x1, y1, theme.GREY)          # граница сектора
-            x, y = self._xy(a + STEP / 2, R_LBL)
-            m = SECTORS[i]
-            hot = self.done and i == win
-            col = theme.WHITE if hot else COL[m]
-            c.fill_rect(x - 9, y - 6, 19, 13, col)
-            c.text(x, y - 4, str(m), theme.BG, align="c", bg=col)
-        if self.done:
-            c.text(CX, CY - 4, str(SECTORS[win]), theme.WHITE, align="c")
+        a = self.rot + 270.0                           # при rot=0 стрелка сверху
+        x0, y0 = _xy(a, R + 9)                         # снаружи обода
+        x1, y1 = _xy(a, R + 1)                         # остриё к центру
+        c.line(x0, y0, x1, y1, theme.GOLD)
+        dx = 1 if abs(y1 - y0) > abs(x1 - x0) else 0
+        dy = 0 if dx else 1
+        c.line(x0 + dx, y0 + dy, x1 + dx, y1 + dy, theme.GOLD)
+        c.circle(x0, y0, 3, theme.GOLD)
 
 
 GAME = Roulette

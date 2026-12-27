@@ -128,10 +128,11 @@ class Canvas:
             else:
                 self.pixel(x - dx, y + dy, col); self.pixel(x + dx, y + dy, col)
 
-    def blit(self, img, x, y, key=-1):
+    def blit(self, img, x, y, key=-1, pal=None):
         if img is None: return
         self._touch(x, y, x + img[1], y + img[2])
-        if self._vis(y, y + img[2]): self.fb.blit(img, x - self.ox, y - self.oy, key)
+        if self._vis(y, y + img[2]):
+            self.fb.blit(img, x - self.ox, y - self.oy, key, pal)
 
     def sprite(self, name, x, y, key=None):
         if self.assets is None: return
