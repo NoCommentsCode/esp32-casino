@@ -30,4 +30,5 @@ TIMING = {"fps": 25, "splash_ms": 2600, "result_ms": 800, "gameover_ms": 3000}
 AUDIO = {"enabled": True, "passive": True, "duty": 512, "ui_ticks": True}
 
 FEATURES = {"persist_balance": False, "sd": False, "web": False,
-            "loans": False, "log_fps": True, "rot_text": False}
+            "loans": False, "log_fps": True,
+            "rot_text": False, "wheel_zero_fill": False}

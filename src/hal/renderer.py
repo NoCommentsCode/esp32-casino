@@ -39,14 +39,17 @@ def _clip_half(src, n, dst, bound, ge):
 
 
 def _palette(fg, bg):
-    key = (fg, bg)
-    p = _pals.get(key)
+    d = _pals.get(fg)                 # вложенные словари вместо кортежа-ключа
+    if d is None:
+        d = {}
+        _pals[fg] = d
+    k = -1 if bg is None else bg
+    p = d.get(k)
     if p is None:
         p = framebuf.FrameBuffer(bytearray(4), 2, 1, framebuf.RGB565)
         p.pixel(0, 0, 0 if bg is None else bg)
         p.pixel(1, 0, fg)
-        if len(_pals) > 24: _pals.clear()
-        _pals[key] = p
+        d[k] = p
     return p
 
 
@@ -59,12 +62,14 @@ class Canvas:
         self.t = None; self.assets = None
         self._stack = []; self._views = {}
         self.cx0 = 0; self.cy0 = 0; self.cx1 = w; self.cy1 = h
+        self.tx0 = 0; self.ty0 = 0; self.tx1 = 0; self.ty1 = 0
 
     def bind(self, fb, oy, buf, stride):
         self.fb = fb; self.buf = buf; self.stride = stride
         self.ox = 0; self.oy = oy; self.band_oy = oy
         self.vw = self.w; self.vh = self.bh
         self.cx0 = 0; self.cy0 = 0; self.cx1 = self.w; self.cy1 = self.h
+        self.tx0 = 0; self.ty0 = 0; self.tx1 = 0; self.ty1 = 0
         self.t = None; self._stack = []
 
     def push_clip(self, x, y, wd, ht):
@@ -97,8 +102,15 @@ class Canvas:
         if y0 < self.cy0: y0 = self.cy0
         if x1 > self.cx1: x1 = self.cx1
         if y1 > self.cy1: y1 = self.cy1
-        if x1 > x0 and y1 > y0:
-            self.t = union(self.t, (x0, y0, x1, y1))
+        if x1 <= x0 or y1 <= y0:
+            return
+        if self.tx1 <= self.tx0:
+            self.tx0 = x0; self.ty0 = y0; self.tx1 = x1; self.ty1 = y1
+        else:
+            if x0 < self.tx0: self.tx0 = x0
+            if y0 < self.ty0: self.ty0 = y0
+            if x1 > self.tx1: self.tx1 = x1
+            if y1 > self.ty1: self.ty1 = y1
 
     def _vis(self, y0, y1):
         if self.vw <= 0 or self.vh <= 0:
@@ -204,6 +216,16 @@ class Canvas:
         self._touch(x, y, x + img[1], y + img[2])
         if self._vis(y, y + img[2]):
             self.fb.blit(img, x - self.ox, y - self.oy, 0, _palette(col, None))
+
+    @property
+    def t(self):
+        if self.tx1 <= self.tx0:
+            return None
+        return (self.tx0, self.ty0, self.tx1, self.ty1)
+
+    @t.setter
+    def t(self, v):
+        self.tx0 = 0; self.ty0 = 0; self.tx1 = 0; self.ty1 = 0
 
 
 class Renderer:

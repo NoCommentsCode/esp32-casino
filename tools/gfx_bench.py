@@ -1,9 +1,10 @@
-# Run file on device. Меряет примитивы и разбор кадра рулетки.
+# Run file on device. Примитивы с GC и без GC + разбор кадра рулетки.
 import gc, time
 from array import array
 import config
 from hal.display import ST7789
 from hal.renderer import Renderer
+from core.rng import Rng
 from ui import theme
 
 d = ST7789(config.DISPLAY, config.PINS)
@@ -12,13 +13,20 @@ c = r.canvas
 c.bind(r.fb, 60, r.buf, 240)
 
 
-def bench(name, fn, n=200):
-    gc.collect()
+def timeit(fn, n):
     t = time.ticks_ms()
     for _ in range(n):
         fn()
-    dt = time.ticks_diff(time.ticks_ms(), t)
-    print("%-24s %7.1f us/op" % (name, 1000.0 * dt / n))
+    return 1000.0 * time.ticks_diff(time.ticks_ms(), t) / n
+
+
+def bench(name, fn, n=200):
+    gc.collect()
+    on = timeit(fn, n)
+    gc.collect(); gc.disable()
+    off = timeit(fn, n)
+    gc.enable(); gc.collect()
+    print("%-22s gc-on %7.1f us   gc-off %7.1f us" % (name, on, off))
 
 
 sq = array('h', [100, 70, 150, 95, 135, 165, 85, 150])
@@ -29,39 +37,30 @@ bench("circle r20 fill", lambda: c.circle(120, 100, 20, theme.RED))
 bench("line 50px", lambda: c.line(80, 80, 130, 130, theme.RED))
 bench("text 2 chars", lambda: c.text(100, 90, "10", theme.WHITE))
 
-from ui import rottext
-rottext.warm(("0", "1", "2", "3", "5", "10"))
-spr = rottext.get("10", 90)
-bench("mono blit 24x24", lambda: c.mono(spr, 100, 90, theme.WHITE))
-
 from games.roulette import Roulette
 from services.wallet import Wallet
 
 
-class Ctx:
-    def __init__(self):
-        self.wallet = Wallet(config.ECONOMY); self.pick = {}
-        self.rng = None
-        self.renderer = r; self.canvas = c
-        self.buzzer = self
+class Buzz:
     def beep(self, *a, **k): pass
     def play(self, *a, **k): pass
+
+
+class Ctx:
+    def __init__(self):
+        self.wallet = Wallet(config.ECONOMY)
+        self.pick = {}
+        self.rng = Rng(1)
+        self.buzzer = Buzz()
+        self.renderer = r
+        self.canvas = c
     def redraw(self): pass
     def invalidate(self, *a): pass
 
 
-import random
-class Rng:
-    def __init__(self): self._r = random.Random(1)
-    def pick_weighted(self, items, weights):
-        x = self._r.random() * sum(weights); acc = 0
-        for it, wt in zip(items, weights):
-            acc += wt
-            if x < acc: return it
-        return items[-1]
-
-ctx = Ctx(); ctx.rng = Rng()
-g = Roulette(ctx); g.start(10)
+ctx = Ctx()
+g = Roulette(ctx)
+g.start(10)
 
 
 class S:
@@ -72,12 +71,30 @@ class S:
 s = S()
 bench("roulette draw_bg", lambda: g.draw_bg(c), 100)
 bench("roulette draw", lambda: g.draw(c), 100)
-r.redraw()
-bench("full render (4 bands)", lambda: (r.redraw(), r.render(s)), 30)
+
+
+def frame():
+    r.redraw()
+    r.render(s)
+
+
+bench("full render 4 bands", frame, 30)
+
+gc.collect()
 t = time.ticks_ms()
 for i in range(60):
-    g.update(40); r.render(s)
-print("spin frame avg %.1f ms" % (time.ticks_diff(time.ticks_ms(), t) / 60.0))
+    g.update(40)
+    r.render(s)
+print("spin frame avg %.1f ms (gc on)" % (time.ticks_diff(time.ticks_ms(), t) / 60.0))
+
+gc.collect(); gc.disable()
+t = time.ticks_ms()
+for i in range(60):
+    g.update(40)
+    r.render(s)
+print("spin frame avg %.1f ms (gc off)" % (time.ticks_diff(time.ticks_ms(), t) / 60.0))
+gc.enable()
+
 gc.collect()
 t = time.ticks_ms(); gc.collect()
 print("gc.collect() %d ms, free %d" % (time.ticks_diff(time.ticks_ms(), t), gc.mem_free()))

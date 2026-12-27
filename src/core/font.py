@@ -1,12 +1,10 @@
-# src/core/font.py — кэш глифов встроенного шрифта 8x8 + целочисленный масштаб.
 import framebuf
 
 _cache = {}
-_MAX = 192
 
 
 def glyph(ch, scale=1):
-    key = (ch, scale)
+    key = ord(ch) * 16 + scale        # int-ключ вместо кортежа
     g = _cache.get(key)
     if g is not None:
         return g
@@ -24,7 +22,7 @@ def glyph(ch, scale=1):
                 if src.pixel(xx, yy):
                     dst.fill_rect(xx * scale, yy * scale, scale, scale, 1)
         g = (buf, side, side, framebuf.MONO_HLSB)
-    if len(_cache) >= _MAX:
+    if len(_cache) > 192:
         _cache.clear()
     _cache[key] = g
     return g
