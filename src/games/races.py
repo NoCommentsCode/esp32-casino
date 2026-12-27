@@ -41,14 +41,16 @@ class Races(Game):
     def update(self, dt):
         self.t += dt
         for i in range(N):
-            u = min(1.0, self.t / self.dur[i])
-            self.pos[i] = u * u * (3.0 - 2.0 * u)       # smoothstep: разгон и финиш
+            u = self.t * 1024 // self.dur[i]
+            if u > 1024:
+                u = 1024
+            self.pos[i] = (u * u // 1024) * (3072 - 2 * u) // 1024   # 0..1024
         self.done = self.t >= self.total
         return self.done
 
     def skip(self):
         self.t = self.total
-        self.pos = [1.0] * N
+        self.pos = [1024] * N
         self.done = True
 
     def draw_bg(self, c):
@@ -64,7 +66,7 @@ class Races(Game):
         w = self.outcome.detail["winner"]
         for i in range(N):
             y = LANE_Y[i]
-            x = X0 + int(self.pos[i] * (X1 - X0))
+            x = X0 + self.pos[i] * (X1 - X0) // 1024
             bob = 1 if (not self.done and ((self.t // 110) + i) % 2 == 0) else 0
             if i == p:
                 c.rect(X0 - 4, y - 2, X1 - X0 + 12, 15, theme.GOLD_D)   # твоя лошадь

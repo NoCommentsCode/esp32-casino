@@ -53,6 +53,19 @@ def _palette(fg, bg):
     return p
 
 
+_spans = {}
+
+
+def _circle_spans(r):
+    s = _spans.get(r)
+    if s is None:
+        s = tuple(int((r * r - dy * dy) ** 0.5) for dy in range(-r, r + 1))
+        if len(_spans) > 12:
+            _spans.clear()
+        _spans[r] = s
+    return s
+
+
 class Canvas:
     def __init__(self, w, h, bh, bg=0):
         self.w, self.h, self.bh, self.bg = w, h, bh, bg
@@ -151,13 +164,19 @@ class Canvas:
 
     def circle(self, x, y, r, col, fill=True):
         self._touch(x - r, y - r, x + r + 1, y + r + 1)
-        if not self._vis(y - r, y + r + 1): return
-        for dy in range(-r, r + 1):
-            dx = int((r * r - dy * dy) ** 0.5)
-            if fill:
-                self.hline(x - dx, y + dy, 2 * dx + 1, col)
-            else:
-                self.pixel(x - dx, y + dy, col); self.pixel(x + dx, y + dy, col)
+        if not self._vis(y - r, y + r + 1):
+            return
+        spans = _circle_spans(r)
+        yy = y - r
+        if fill:
+            for dx in spans:
+                self.hline(x - dx, yy, 2 * dx + 1, col)
+                yy += 1
+        else:
+            for dx in spans:
+                self.pixel(x - dx, yy, col)
+                self.pixel(x + dx, yy, col)
+                yy += 1
 
     def poly(self, coords, col, fill=True):
         n = len(coords) // 2

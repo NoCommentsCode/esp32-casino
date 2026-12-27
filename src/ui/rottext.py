@@ -1,49 +1,110 @@
-# Повёрнутые надписи: моно-спрайты 24x24, кэш по (текст, корзина угла).
-# 6 надписей x 12 корзин = 72 спрайта по 72 байта = ~5 КБ. Цвет задаётся при отрисовке.
+# Колесо фортуны: призы закрашены, нули — фон. Обод именно обводкой (fill=False).
 import math
-import framebuf
+from array import array
+import config
+from games.base import Game, Outcome
+from ui import theme
 
-BUCKETS = 12                  # шаг 30 градусов
-SIZE = 24
-HALF = SIZE // 2
-_STRIDE = (SIZE + 7) // 8
-_cache = {}
+SECTORS = (0, 2, 0, 1, 0, 3, 0, 2, 0, 5, 0, 10)
+WEIGHTS = (9, 8, 9, 20, 9, 7, 9, 9, 8, 2, 9, 1)      # RTP 0.95
+N = 12
+STEP = 30
+CX, CY, R = 120, 124, 54
+R_LBL = 36
+SPIN_MS = 2600
+TURNS = 3
 
+COL = {0: theme.GREY, 1: theme.CYAN, 2: theme.GREEN, 3: theme.GOLD,
+       5: theme.ORANGE, 10: theme.RED}
+FILL = {1: theme.dim(theme.CYAN, 0.45), 2: theme.dim(theme.GREEN, 0.45),
+        3: theme.dim(theme.GOLD, 0.45), 5: theme.dim(theme.ORANGE, 0.45),
+        10: theme.dim(theme.RED, 0.45)}
 
-def _make(label, bucket):
-    src = bytearray(_STRIDE * 8)
-    sfb = framebuf.FrameBuffer(src, SIZE, 8, framebuf.MONO_HLSB)
-    sfb.text(label, (SIZE - len(label) * 8) // 2, 0, 1)
-    dst = bytearray(_STRIDE * SIZE)
-    dfb = framebuf.FrameBuffer(dst, SIZE, SIZE, framebuf.MONO_HLSB)
-    ang = math.radians(bucket * 360.0 / BUCKETS)
-    ca = int(math.cos(ang) * 256)          # фиксированная точка: без float в цикле
-    sa = int(math.sin(ang) * 256)
-    for y in range(SIZE):
-        dy = y - HALF
-        for x in range(SIZE):
-            dx = x - HALF
-            sx = ((dx * ca + dy * sa) >> 8) + HALF
-            sy = ((-dx * sa + dy * ca) >> 8) + 4
-            if 0 <= sx < SIZE and 0 <= sy < 8:
-                if sfb.pixel(sx, sy):
-                    dfb.pixel(x, y, 1)
-    return (dst, SIZE, SIZE, framebuf.MONO_HLSB)
+_SIN = array('h', [int(math.sin(math.radians(a)) * 1024) for a in range(360)])
+_COS = array('h', [int(math.cos(math.radians(a)) * 1024) for a in range(360)])
 
 
-def get(label, angle):
-    b = int((angle % 360.0) / (360.0 / BUCKETS)) % BUCKETS
-    key = (label, b)
-    s = _cache.get(key)
-    if s is None:
-        s = _make(label, b)
-        if len(_cache) > 200:
-            _cache.clear()
-        _cache[key] = s
-    return s
+def _ring(r, n):
+    a = array('h', [0] * (2 * n))
+    for k in range(n):
+        t = k * 360 // n
+        a[2 * k] = CX + (r * _COS[t] >> 10)
+        a[2 * k + 1] = CY + (r * _SIN[t] >> 10)
+    return a
 
 
-def warm(labels):
-    for lab in labels:
-        for b in range(BUCKETS):
-            get(lab, b * (360.0 / BUCKETS))
+_RIM = _ring(R, 24)
+_HUB = _ring(11, 12)
+_PTR = array('h', [CX - 6, CY - R - 18, CX + 6, CY - R - 18, CX, CY - R - 4])
+_SEC = array('h', [0] * 8)
+
+
+class Roulette(Game):
+    id, title, icon = "roulette", "ROULETTE", "wheel"
+    min_bet, max_bet = 10, 300
+
+    def resolve(self, bet, rng):
+        idx = rng.pick_weighted(range(N), WEIGHTS)
+        m = SECTORS[idx]
+        return Outcome(bet, bet * m, detail={"idx": idx, "mult": m})
+
+    def start(self, bet):
+        self.outcome = self.resolve(bet, self.ctx.rng)
+        self.t = 0
+        self.done = False
+        self.dist = TURNS * 360 + ((255 - STEP * self.outcome.detail["idx"]) % 360)
+        self.rot = 0
+
+    def update(self, dt):
+        self.t += dt
+        u = self.t * 1024 // SPIN_MS
+        if u > 1024:
+            u = 1024
+        inv = 1024 - u
+        e = 1024 - (inv * inv // 1024) * inv // 1024
+        self.rot = self.dist * e // 1024
+        self.done = u >= 1024
+        return self.done
+
+    def skip(self):
+        self.t = SPIN_MS
+        self.rot = self.dist
+        self.done = True
+
+    def _xy(self, ang, r):
+        a = ang % 360
+        return CX + (r * _COS[a] >> 10), CY + (r * _SIN[a] >> 10)
+
+    def draw_bg(self, c):
+        c.poly(_RIM, theme.GOLD_D, False)       # ОБВОДКА, не заливка
+        c.poly(_PTR, theme.GOLD, True)          # указатель над колесом
+
+    def draw(self, c):
+        win = self.outcome.detail["idx"]
+        zeros = config.FEATURES.get("wheel_zero_fill", False)
+        for i in range(N):
+            a0 = i * STEP + self.rot
+            sx, sy = self._xy(a0, 12)
+            ex, ey = self._xy(a0, R - 1)
+            c.line(sx, sy, ex, ey, theme.PANEL)          # спица-граница сектора
+            m = SECTORS[i]
+            hot = self.done and i == win
+            lx, ly = self._xy(a0 + STEP // 2, R_LBL)
+            if m == 0 and not zeros and not hot:
+                if self.done:
+                    c.text(lx, ly - 4, "0", theme.GREY, align="c")
+                continue
+            mx, my = self._xy(a0 + STEP // 2, R - 1)
+            nx, ny = self._xy(a0 + STEP, R - 1)
+            _SEC[0] = CX; _SEC[1] = CY
+            _SEC[2] = ex; _SEC[3] = ey
+            _SEC[4] = mx; _SEC[5] = my
+            _SEC[6] = nx; _SEC[7] = ny
+            c.poly(_SEC, COL[m] if hot else FILL.get(m, theme.PANEL), True)
+            c.text(lx, ly - 4, str(m), theme.BG if hot else COL[m], align="c")
+        c.poly(_HUB, theme.GOLD_D, True)                 # ступица поверх секторов
+        if self.done:
+            c.text(CX, CY - 4, str(SECTORS[win]), theme.BG, align="c")
+
+
+GAME = Roulette

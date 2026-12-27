@@ -23,21 +23,29 @@ def timeit(fn, n):
 def bench(name, fn, n=200):
     gc.collect()
     on = timeit(fn, n)
-    gc.collect(); gc.disable()
-    off = timeit(fn, n)
-    gc.enable(); gc.collect()
-    print("%-22s gc-on %7.1f us   gc-off %7.1f us" % (name, on, off))
+    off = -1.0
+    gc.collect()
+    gc.disable()
+    try:
+        off = timeit(fn, max(10, n // 4))
+    except MemoryError:
+        off = -1.0
+    finally:
+        gc.enable()
+        gc.collect()
+    txt = ("%7.1f us" % off) if off >= 0 else " n/a (mem)"
+    print("%-22s gc-on %7.1f us   gc-off %s" % (name, on, txt))
 
 
 sq = array('h', [100, 70, 150, 95, 135, 165, 85, 150])
 bench("poly fill quad", lambda: c.poly(sq, theme.RED, True))
 bench("poly outline quad", lambda: c.poly(sq, theme.RED, False))
 bench("fill_rect 40x40", lambda: c.fill_rect(100, 80, 40, 40, theme.RED))
-bench("circle r20 fill", lambda: c.circle(120, 100, 20, theme.RED))
+bench("circle r20 fill", lambda: c.circle(120, 100, 20, theme.RED), 100)
 bench("line 50px", lambda: c.line(80, 80, 130, 130, theme.RED))
 bench("text 2 chars", lambda: c.text(100, 90, "10", theme.WHITE))
 
-from games.roulette import Roulette
+from games.roulette import Roulette, _RIM
 from services.wallet import Wallet
 
 
@@ -57,6 +65,9 @@ class Ctx:
     def redraw(self): pass
     def invalidate(self, *a): pass
 
+
+bench("rim 24-gon FILL", lambda: c.poly(_RIM, theme.GOLD_D, True), 50)
+bench("rim 24-gon OUTLINE", lambda: c.poly(_RIM, theme.GOLD_D, False), 50)
 
 ctx = Ctx()
 g = Roulette(ctx)
@@ -85,16 +96,7 @@ t = time.ticks_ms()
 for i in range(60):
     g.update(40)
     r.render(s)
-print("spin frame avg %.1f ms (gc on)" % (time.ticks_diff(time.ticks_ms(), t) / 60.0))
-
-gc.collect(); gc.disable()
-t = time.ticks_ms()
-for i in range(60):
-    g.update(40)
-    r.render(s)
-print("spin frame avg %.1f ms (gc off)" % (time.ticks_diff(time.ticks_ms(), t) / 60.0))
-gc.enable()
-
+print("spin frame avg %.1f ms" % (time.ticks_diff(time.ticks_ms(), t) / 60.0))
 gc.collect()
 t = time.ticks_ms(); gc.collect()
 print("gc.collect() %d ms, free %d" % (time.ticks_diff(time.ticks_ms(), t), gc.mem_free()))
