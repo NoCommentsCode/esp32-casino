@@ -27,10 +27,14 @@ class GameOver(Scene):
             if not self.career:
                 ctx.wallet.reset()
                 ctx.loan.clear()
-            ctx.save_state()            # обязательно: иначе NVS вернёт старый баланс
+            ctx.save_state()
             ctx.persist()
-            from scenes.main_menu import MainMenu
-            ctx.goto(MainMenu())
+            if ctx.board.qualifies(ctx.wallet.peak):
+                from scenes.initials import Initials
+                ctx.goto(Initials(ctx.wallet.peak, self.kind))
+            else:
+                from scenes.main_menu import MainMenu
+                ctx.goto(MainMenu())
 
     def draw_static(self, c):
         c.fill(theme.BG)

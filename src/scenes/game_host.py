@@ -97,6 +97,8 @@ class GameHost(Scene):
         w.settle(o)
         w.set_bet(w.bet, self.meta["min"], self.meta["max"])
         self.ctx.stats.record(self.meta["id"], o, w.balance)
+        self.ctx.storage.append("rounds", {"g": self.meta["id"], "b": o.bet,
+                                           "p": o.payout, "bal": w.balance})
         if self.ctx.cfg.ECONOMY["mode"] == "career":
             net = o.payout - o.bet
             rake = self.ctx.loan.rake(net)

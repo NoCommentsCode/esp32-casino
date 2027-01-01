@@ -64,6 +64,8 @@ class App:
             self.wallet.balance = self.nvs.get("bal", prof.get("balance", self.wallet.start))
             self.wallet.peak = self.nvs.get("peak", prof.get("peak", self.wallet.balance))
         self.stats = Stats(self.storage, config.STORAGE["flush_every"], self.nvs)
+        from services.board import Board
+        self.board = Board(self.storage)
         self.input = Encoder(config.PINS, config.INPUT)
         self.ctx = Ctx(self)
         self.stack = []

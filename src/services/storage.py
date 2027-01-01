@@ -17,6 +17,7 @@ class Storage:
         except Exception as e:
             print("storage: mkdir fail", e)
             self.ok = False
+        self.journal_buf = cfg.get("journal_buf", 64)
 
     def _io(self, fn):
         if self.bus is None:
@@ -63,7 +64,7 @@ class Storage:
 
     def append(self, name, obj):
         self._buf.append((name, obj))
-        if len(self._buf) >= 8:
+        if len(self._buf) >= self.journal_buf:
             self.flush_journal()
 
     def flush_journal(self):
@@ -74,7 +75,17 @@ class Storage:
 
         def work():
             for name, obj in buf:
-                with open(self.dir + "/" + name + ".log", "a") as f:
+                p = self.dir + "/" + name + ".log"
+                try:
+                    if os.stat(p)[6] > 65536:      # ротация на 64 КБ
+                        try:
+                            os.remove(p + ".1")
+                        except OSError:
+                            pass
+                        os.rename(p, p + ".1")
+                except OSError:
+                    pass
+                with open(p, "a") as f:
                     f.write(json.dumps(obj) + "\n")
         try:
             self._io(work)

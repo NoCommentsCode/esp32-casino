@@ -32,6 +32,8 @@ class Ctx:
         from services.loans import Loan
         self.loan = Loan(app.nvs.get("prin", 0), app.nvs.get("debt", 0),
                             app.nvs.get("lrounds", 0))
+        from services.board import Board
+        self.board = app.board
 
     def goto(self, scene): self.app.nav("goto", scene)   # заменить стек
     def push(self, scene): self.app.nav("push", scene)   # поверх текущей
@@ -66,6 +68,7 @@ class Ctx:
 
     def reset_progress(self):
         self.stats.reset()
+        self.board.reset()
         self.wallet.reset()
         self.storage.wipe()
         self.nvs.erase(("bal", "peak", "bbal", "bwin", "bstr",
@@ -75,3 +78,11 @@ class Ctx:
         self.storage.save("settings", self.settings)
         self.save_state()
         self.persist()
+
+    def reboot(self, mode):
+        self.persist()
+        self.save_state()
+        if getattr(self.app, "sd", None) is not None:
+            self.app.sd.unmount()
+        from hal import bootmode
+        bootmode.go(self.nvs, mode)

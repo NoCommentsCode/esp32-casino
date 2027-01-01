@@ -2,13 +2,25 @@
 import socket
 
 
-def read_request(cl):
+def read_request(cl, budget_ms=500):
+    import time
+    t0 = time.ticks_ms()
+
+    def grab(n):
+        try:
+            return cl.recv(n)
+        except OSError:
+            return None                 # таймаут — ждём дальше до бюджета
+
     buf = b""
     while b"\r\n\r\n" not in buf and len(buf) < 2048:
-        chunk = cl.recv(256)
-        if not chunk:
-            break
-        buf += chunk
+        if time.ticks_diff(time.ticks_ms(), t0) > budget_ms:
+            return None
+        chunk = grab(256)
+        if chunk == b"":
+            break                       # клиент закрыл соединение
+        if chunk:
+            buf += chunk
     head, _, body = buf.partition(b"\r\n\r\n")
     lines = head.split(b"\r\n")
     if not lines or not lines[0]:
@@ -20,17 +32,19 @@ def read_request(cl):
     path = parts[1].decode()
     clen = 0
     for ln in lines[1:]:
-        low = ln.lower()
-        if low.startswith(b"content-length:"):
+        if ln.lower().startswith(b"content-length:"):
             try:
                 clen = int(ln.split(b":")[1])
             except Exception:
                 clen = 0
     while len(body) < clen and len(body) < 4096:
-        chunk = cl.recv(min(512, clen - len(body)))
-        if not chunk:
+        if time.ticks_diff(time.ticks_ms(), t0) > budget_ms:
             break
-        body += chunk
+        chunk = grab(min(512, clen - len(body)))
+        if chunk == b"":
+            break
+        if chunk:
+            body += chunk
     return method, path, body
 
 
@@ -86,7 +100,7 @@ class Server:
         except OSError:
             return False
         try:
-            cl.settimeout(3.0)
+            cl.settimeout(0.2)
             req = read_request(cl)
             if req:
                 status, ctype, body = handler(*req)

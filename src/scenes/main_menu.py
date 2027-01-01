@@ -38,9 +38,8 @@ class MainMenu(Scene):
                 from scenes.settings import Settings
                 self.ctx.push(Settings())
             elif key == "loans":
-                self.ctx.persist()
-                self.ctx.save_state()
-                bootmode.go(self.ctx.nvs, bootmode.WEB)
+                from hal import bootmode
+                self.ctx.reboot(bootmode.WEB)
             else:
                 from scenes.stats import StatsView
                 self.ctx.push(StatsView())
