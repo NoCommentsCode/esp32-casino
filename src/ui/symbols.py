@@ -63,8 +63,15 @@ def sprite(name, size, bg=None):
 
 
 def prepare(names, size, bg=None):
+    from services import mem
+    need = len(names) * size * size * 2 + 6144
+    mem.ensure(need)
     for n in names:
-        sprite(n, size, bg)
+        try:
+            sprite(n, size, bg)
+        except MemoryError:
+            mem.release_all()
+            sprite(n, size, bg)
 
 
 def release():

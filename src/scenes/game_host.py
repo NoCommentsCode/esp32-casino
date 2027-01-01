@@ -33,6 +33,7 @@ class GameHost(Scene):
         gc.collect()
         self.game.start(bet)
         self.phase = "play"
+        self.static = False
         self.t = 0
         self.ctx.buzzer.beep(700, 40, 0)
         self.ctx.redraw()
@@ -46,6 +47,8 @@ class GameHost(Scene):
             if self.t >= config.TIMING["result_ms"]:
                 from scenes.gameover import GameOver
                 self.ctx.goto(GameOver(self.ctx.wallet.state()))
+        elif self.phase == "ready" and self.t >= config.TIMING["result_ms"]:
+            self.static = True
 
     def on_event(self, ev):
         w = self.ctx.wallet
@@ -121,6 +124,7 @@ class GameHost(Scene):
         else:
             self.ctx.buzzer.beep(300, 120, 0)
         self.phase = "over" if w.state() != "play" else "ready"
+        self.static = False
         self.ctx.redraw()
 
     def draw_static(self, c):
@@ -144,3 +148,6 @@ class GameHost(Scene):
             self.game.draw(c)
         elif self.last is not None and self.t < config.TIMING["result_ms"]:
             self._result_text(c, dim=((self.t // 150) & 1) == 1)
+
+    def on_exit(self):
+        self.ctx.persist()

@@ -1,5 +1,15 @@
-# Освобождение всех известных кэшей перед тяжёлыми операциями (WiFi).
+# Освобождение кэшей: постепенное, от мелкого к крупному.
 import gc
+
+
+def _clear(mod, attr):
+    try:
+        m = __import__(mod)
+        for part in mod.split(".")[1:]:
+            m = getattr(m, part)
+        getattr(m, attr).clear()
+    except Exception:
+        pass
 
 
 def free_kb():
@@ -8,27 +18,30 @@ def free_kb():
 
 
 def release_all():
-    for mod, attr in (("ui.symbols", "_cache"),
-                      ("core.font", "_cache"),
-                      ("hal.renderer", "_pals"),
-                      ("hal.renderer", "_spans")):
-        try:
-            m = __import__(mod)
-            for part in mod.split(".")[1:]:
-                m = getattr(m, part)
-            getattr(m, attr).clear()
-        except Exception:
-            pass
-    try:
-        from hal.renderer import Canvas
-        Canvas._views = {}
-    except Exception:
-        pass
-    
+    _clear("ui.symbols", "_cache")
+    _clear("core.font", "_cache")
+    _clear("hal.renderer", "_pals")
+    _clear("hal.renderer", "_spans")
     try:
         from ui import cards
         cards.release()
     except Exception:
         pass
     gc.collect()
+    gc.collect()
     return gc.mem_free() // 1024
+
+
+def ensure(nbytes):
+    """Гарантирует nbytes свободной кучи, при нужде вычищая кэши."""
+    gc.collect()
+    if gc.mem_free() >= nbytes:
+        return True
+    _clear("core.font", "_cache")
+    _clear("hal.renderer", "_pals")
+    _clear("hal.renderer", "_spans")
+    gc.collect()
+    if gc.mem_free() >= nbytes:
+        return True
+    release_all()
+    return gc.mem_free() >= nbytes
