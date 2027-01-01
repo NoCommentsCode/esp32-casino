@@ -12,6 +12,8 @@ LIST_AREA = (0, 50, 240, 130)
 
 
 class MainMenu(Scene):
+    static = True
+    
     def on_enter(self, ctx):
         super().on_enter(ctx)
         if not hasattr(self, "i"):

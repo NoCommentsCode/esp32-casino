@@ -5,6 +5,8 @@ from ui import theme, widgets
 
 
 class Menu(Scene):
+    static = True
+    
     def on_enter(self, ctx):
         super().on_enter(ctx)
         if not hasattr(self, "i"):

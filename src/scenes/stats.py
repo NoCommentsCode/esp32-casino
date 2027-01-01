@@ -4,6 +4,8 @@ from ui import theme, widgets
 
 
 class StatsView(Scene):
+    static = True
+    
     def on_enter(self, ctx):
         super().on_enter(ctx)
         self.page = 0

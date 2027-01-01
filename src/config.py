@@ -34,4 +34,4 @@ FEATURES = {"persist_balance": False, "sd": False, "web": False,
             "rot_text": False, "wheel_zero_fill": False}
 
 STORAGE = {"dir": "/data", "sd_dir": "/sd/casino",
-           "use_sd": True, "flush_every": 10}
+           "use_sd": True, "flush_every": 1000}

@@ -45,7 +45,7 @@ try:
     d.fill(theme.RED)
     time.sleep_ms(300)
     d.fill(theme.GREEN)
-    print("5. lcd после SD: цвета сменились — шина возвращается")
+    print("5. lcd after SD: colors changed -> bus restored")
 
     worst = 0
     for i in range(20):
@@ -56,7 +56,7 @@ try:
         if dt > worst:
             worst = dt
     os.remove("/sd/probe/lat.bin")
-    print("6. запись 1 KB: худшая из 20 = %d ms" % worst)
+    print("6. write 1 KB: worst of 20 = %d ms" % worst)
 finally:
     sd.unmount()
     print("7. unmount, free", gc.mem_free())

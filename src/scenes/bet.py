@@ -4,6 +4,8 @@ from ui import theme, widgets
 
 
 class Bet(Scene):
+    static = True
+    
     def __init__(self, meta):
         self.meta = meta
 

@@ -338,6 +338,11 @@ class Renderer:
             return
         dirty = union(self.dirty, self.pending)
         self.pending = None
+        if dirty is None and scene.static:
+            self.dirty = None
+            self.last_bands = 0
+            return
+        self.pending = None
         todo = [i for i in range(self.n) if inter(dirty, self._band(i))]
         first = todo[0] if todo else 0
         touch = self._paint(scene, first)

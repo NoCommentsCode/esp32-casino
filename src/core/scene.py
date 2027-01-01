@@ -1,4 +1,5 @@
 class Scene:
+    static = False        # True: draw() ничего не рисует и не меняет область
     def on_enter(self, ctx):
         self.ctx = ctx
         ctx.redraw()

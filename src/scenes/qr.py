@@ -6,6 +6,8 @@ AREA_Y, AREA_H = 26, 164          # поле под код: строки 26..190
 
 
 class QR(Scene):
+    static = True
+    
     def on_enter(self, ctx):
         super().on_enter(ctx)
         if not hasattr(self, "which"):
