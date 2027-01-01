@@ -101,8 +101,8 @@ class Web(Scene):
             c.text(120, 66, "OPEN IN BROWSER", theme.GREY, align="c")
         c.text(120, 104, self.ip or "-", theme.GOLD, scale=2, align="c")
         c.text(120, 132, "GAME PAUSED", theme.GREY, align="c")
+        c.text(120, 158, "REQUESTS: %d" % self.hits, theme.CYAN, align="c")
         widgets.hints(c, "LONG PRESS = EXIT")
 
     def draw(self, c):
-        if self.stage == 2:
-            c.text(120, 158, "REQUESTS: %d" % self.hits, theme.CYAN, align="c")
+        pass

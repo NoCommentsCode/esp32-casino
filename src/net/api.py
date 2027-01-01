@@ -55,6 +55,22 @@ def state(ctx):
     }
 
 
+KINDS = ("take", "pay", "rake", "accr", "restr")
+
+
+def history(ctx, limit=30):
+    tot = dict.fromkeys(KINDS, 0)
+    ev = []
+    for e in ctx.storage.tail("loans", limit=limit):
+        k = e.get("k")
+        if k not in tot:
+            continue                        # мусор в таблицу не пускаем
+        tot[k] += e.get("amt", 0)
+        ev.append(e)
+    ev.reverse()                            # свежие сверху
+    return {"events": ev, "totals": tot}
+
+
 def handle(ctx, method, path, body, page, ap_mode):
     if ap_mode:
         if path == "/":
@@ -78,7 +94,8 @@ def handle(ctx, method, path, body, page, ap_mode):
         return "200 OK", "text/html; charset=utf-8", page
     if path == "/api/state":
         return _json(state(ctx))
-
+    if path == "/api/history":
+        return _json(history(ctx))
     if method != "POST":
         return "404 Not Found", "text/plain", "not found"
     if ctx.cfg.ECONOMY["mode"] != "career":

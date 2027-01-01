@@ -1,18 +1,29 @@
-# Минимальный HTTP: неблокирующий accept, один запрос за проход, ответ чанками.
 import socket
+import time
+
+HEAD_BUDGET = 400          # мс на заголовки: preconnect не должен вешать цикл
+BODY_BUDGET = 400
+TICK = 0.02                # короткий recv, чтобы успевать проверять дедлайн
 
 
 def read_request(cl):
+    cl.settimeout(TICK)
+    t0 = time.ticks_ms()
     buf = b""
-    while b"\r\n\r\n" not in buf and len(buf) < 2048:
-        chunk = cl.recv(256)
+    while b"\r\n\r\n" not in buf:
+        if time.ticks_diff(time.ticks_ms(), t0) > HEAD_BUDGET:
+            return None                     # молчащий клиент — отпускаем
+        try:
+            chunk = cl.recv(256)
+        except OSError:
+            continue                        # EAGAIN
         if not chunk:
-            break
+            return None
         buf += chunk
+        if len(buf) > 2048:
+            return None
     head, _, body = buf.partition(b"\r\n\r\n")
     lines = head.split(b"\r\n")
-    if not lines or not lines[0]:
-        return None
     parts = lines[0].split(b" ")
     if len(parts) < 2:
         return None
@@ -20,14 +31,21 @@ def read_request(cl):
     path = parts[1].decode()
     clen = 0
     for ln in lines[1:]:
-        low = ln.lower()
-        if low.startswith(b"content-length:"):
+        if ln.lower().startswith(b"content-length:"):
             try:
                 clen = int(ln.split(b":")[1])
             except Exception:
                 clen = 0
-    while len(body) < clen and len(body) < 4096:
-        chunk = cl.recv(min(512, clen - len(body)))
+    if clen > 4096:
+        return None
+    t1 = time.ticks_ms()
+    while len(body) < clen:
+        if time.ticks_diff(time.ticks_ms(), t1) > BODY_BUDGET:
+            return None
+        try:
+            chunk = cl.recv(min(512, clen - len(body)))
+        except OSError:
+            continue
         if not chunk:
             break
         body += chunk
@@ -86,7 +104,6 @@ class Server:
         except OSError:
             return False
         try:
-            cl.settimeout(3.0)
             req = read_request(cl)
             if req:
                 status, ctype, body = handler(*req)

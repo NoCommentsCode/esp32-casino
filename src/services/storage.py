@@ -90,3 +90,31 @@ class Storage:
                 except OSError:
                     pass
         self._io(work)
+
+    def tail(self, name, limit=30, window=4096):
+        """Последние limit целых записей журнала; файл целиком не читаем."""
+        path = self.dir + "/" + name + ".log"
+
+        def work():
+            with open(path, "rb") as f:
+                f.seek(0, 2)
+                size = f.tell()
+                start = size - window if size > window else 0
+                f.seek(start)
+                data = f.read(size - start)
+            lines = data.split(b"\n")
+            if start:
+                lines = lines[1:]           # первая строка может быть обрезана
+            out = []
+            for ln in lines:
+                if not ln.strip():
+                    continue
+                try:
+                    out.append(json.loads(ln))
+                except Exception:
+                    pass                    # недописанная строка после сбоя питания
+            return out[-limit:]
+        try:
+            return self._io(work)
+        except Exception:
+            return []

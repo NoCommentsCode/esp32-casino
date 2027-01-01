@@ -89,6 +89,12 @@ opacity:0;transition:opacity .25s;pointer-events:none;font-size:14px}
   <tbody id="games"><tr><td colspan="5" class="sub">no data</td></tr></tbody></table>
 </div>
 
+<div class="card">
+  <h2>LOAN HISTORY</h2>
+  <div class="sub" id="htot">—</div>
+  <table style="margin-top:10px"><thead><tr><th>EVENT</th><th>AMOUNT</th><th>DEBT AFTER</th></tr></thead>
+  <tbody id="hist"><tr><td colspan="3" class="sub">no data</td></tr></tbody></table>
+</div>
 <div id="toast"></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -117,11 +123,11 @@ function paint(s){
   $('games').innerHTML=keys.length?keys.map(k=>{const x=g[k];
     return `<tr><td>${k.toUpperCase()}</td><td>${x.rounds}</td><td>${x.wins}</td>
     <td>${x.rtp.toFixed(3)}</td><td>${money(x.best_win)}</td></tr>`;}).join('')
-    :'<tr><td colspan="5" class="sub">no data</td></tr>';
+    :'<tr><td colspan="5" class="sub">no data</td></tr>';hist();
 }
 async function refresh(){
   try{const r=await fetch('/api/state',{cache:'no-store'});paint(await r.json());
-    $('conn').textContent='online';$('conn').className='sub';}
+    $('conn').textContent='online';$('conn').className='sub';hist();}
   catch(e){$('conn').textContent='offline';$('conn').className='sub off';}
 }
 async function post(url,amount){
@@ -134,6 +140,16 @@ async function post(url,amount){
 $('take').onclick=()=>post('/api/loan',+$('lamt').value);
 $('pay').onclick=()=>post('/api/pay',+$('pamt').value);
 $('restr').onclick=()=>post('/api/restructure',0);
+const KN={take:'TAKE',pay:'PAY',rake:'RAKE',accr:'INTEREST',restr:'RESTRUCT'};
+async function hist(){
+  try{const r=await fetch('/api/history',{cache:'no-store'});const h=await r.json();
+    const t=h.totals;
+    $('htot').textContent=`taken ${money(t.take)} · paid ${money(t.pay)} · rake ${money(t.rake)} · interest ${money(t.accr)}`;
+    $('hist').innerHTML=h.events.length?h.events.map(e=>
+      `<tr><td>${KN[e.k]||e.k}</td><td>${money(e.amt)}</td><td>${money(e.debt)}</td></tr>`).join('')
+      :'<tr><td colspan="3" class="sub">no data</td></tr>';
+  }catch(e){}
+}
 refresh();setInterval(refresh,3000);
 </script>
 </body>
