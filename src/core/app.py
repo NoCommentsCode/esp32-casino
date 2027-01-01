@@ -30,9 +30,11 @@ class App:
         self.display = ST7789(config.DISPLAY, config.PINS)
         from hal.bus import Bus
         from hal.sd import SD
+        from hal.nvs import NVS
         from services.storage import Storage
         from services.stats import Stats
 
+        self.nvs = NVS()
         self.bus = None
         self.sd = None
         sd_ok = False
@@ -59,9 +61,9 @@ class App:
         self.wallet = Wallet(config.ECONOMY)
         if config.ECONOMY["mode"] == "career":
             prof = self.storage.load("profile", {})
-            self.wallet.balance = prof.get("balance", self.wallet.start)
-            self.wallet.peak = prof.get("peak", self.wallet.balance)
-        self.stats = Stats(self.storage, config.STORAGE["flush_every"])
+            self.wallet.balance = self.nvs.get("bal", prof.get("balance", self.wallet.start))
+            self.wallet.peak = self.nvs.get("peak", prof.get("peak", self.wallet.balance))
+        self.stats = Stats(self.storage, config.STORAGE["flush_every"], self.nvs)
         self.input = Encoder(config.PINS, config.INPUT)
         self.ctx = Ctx(self)
         self.stack = []

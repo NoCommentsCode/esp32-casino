@@ -27,6 +27,7 @@ class GameHost(Scene):
         w.bet = bet
         w.place(bet)
         self.bet = bet
+        self.ctx.save_state()          # ставка списана — фиксируем
         gc.collect()
         self.game.start(bet)
         self.phase = "play"
@@ -43,6 +44,8 @@ class GameHost(Scene):
                 self.ctx.stats.record(self.meta["id"], o, w.balance)
                 w.settle(o)
                 w.set_bet(w.bet, self.meta["min"], self.meta["max"])
+                self.ctx.stats.record(self.meta["id"], o, w.balance)
+                self.ctx.save_state()      # результат зафиксирован
                 self.last = o
                 self.t = 0
                 if o.win:

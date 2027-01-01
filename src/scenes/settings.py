@@ -36,6 +36,7 @@ class Settings(Scene):
                 self.ctx.storage.save("settings", self.ctx.settings)
                 self.ctx.wallet.reset()
                 self.ctx.persist()
+                self.ctx.save_state()
                 self.ctx.invalidate(*HUD_AREA)      # баланс сброшен
                 self.ctx.invalidate(*ROWS_AREA)     # значение MODE
             elif self.i == 1:

@@ -122,6 +122,7 @@ class Blackjack(Game):
                 if not self.ctx.wallet.place(self.bet0):
                     return
                 self.doubled = True
+                self.ctx.save_state()
             if a == 1:
                 self.hidden = False
                 self.state = "dealer"

@@ -27,6 +27,8 @@ class Ctx:
         self.storage = app.storage
         self.stats = app.stats
         self.settings = app.settings
+        self.nvs = app.nvs
+        self._saved = {}
 
     def goto(self, scene): self.app.nav("goto", scene)   # заменить стек
     def push(self, scene): self.app.nav("push", scene)   # поверх текущей
@@ -40,9 +42,29 @@ class Ctx:
             self.storage.save("profile", {"balance": self.wallet.balance,
                                             "peak": self.wallet.peak})
 
+    def save_state(self):
+        w = self.wallet
+        d = self.stats.data
+        cur = {"bal": w.balance, "peak": w.peak,
+                "bbal": d["best_balance"], "bwin": d["best_win"],
+                "bstr": d["best_streak"]}
+        # пишем только изменившееся: баланс каждый раунд, рекорды редко
+        items = tuple((k, v) for k, v in cur.items() if self._saved.get(k) != v)
+        if not items:
+            return
+        if self.nvs.put_many(items):
+            self._saved = cur
+        else:
+            # NVS недоступен — сразу на SD, ценой заминки
+            self.storage.save("profile", cur)
+            self._saved = cur
+
     def reset_progress(self):
         self.stats.reset()
         self.wallet.reset()
         self.storage.wipe()
+        self.nvs.erase(("bal", "peak", "bbal", "bwin", "bstr"))
+        self._saved = {}
         self.storage.save("settings", self.settings)
+        self.save_state()
         self.persist()

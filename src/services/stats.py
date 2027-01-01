@@ -7,13 +7,20 @@ DEF = {
 
 
 class Stats:
-    def __init__(self, storage, flush_every=10):
+    def __init__(self, storage, flush_every=10, nvs=None):
         self.st = storage
         self.flush_every = flush_every
         self.data = storage.load("stats", None) or dict(DEF)
         for k in DEF:
             if k not in self.data:
                 self.data[k] = {} if k == "games" else 0
+        if nvs is not None and nvs.ok:
+            for key, field in (("bbal", "best_balance"),
+                               ("bwin", "best_win"),
+                               ("bstr", "best_streak")):
+                v = nvs.get(key, 0)
+                if v > self.data[field]:
+                    self.data[field] = v
         self._dirty = 0
 
     def record(self, game_id, o, balance):
