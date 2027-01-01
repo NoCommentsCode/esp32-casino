@@ -41,10 +41,21 @@ class GameHost(Scene):
             if self.game.update(dt):
                 o = self.game.outcome
                 w = self.ctx.wallet
-                self.ctx.stats.record(self.meta["id"], o, w.balance)
+                #self.ctx.stats.record(self.meta["id"], o, w.balance)
                 w.settle(o)
                 w.set_bet(w.bet, self.meta["min"], self.meta["max"])
                 self.ctx.stats.record(self.meta["id"], o, w.balance)
+                if self.ctx.cfg.ECONOMY["mode"] == "career":
+                    net = o.payout - o.bet
+                    rake = self.ctx.loan.rake(net)
+                    if rake:
+                        w.balance -= rake
+                        self.ctx.storage.append("loans",
+                            {"k": "rake", "amt": rake, "debt": self.ctx.loan.debt})
+                    grown = self.ctx.loan.accrue(1)
+                    if grown:
+                        self.ctx.storage.append("loans",
+                            {"k": "accr", "amt": grown, "debt": self.ctx.loan.debt})
                 self.ctx.save_state()      # результат зафиксирован
                 self.last = o
                 self.t = 0

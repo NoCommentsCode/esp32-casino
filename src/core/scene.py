@@ -29,6 +29,9 @@ class Ctx:
         self.settings = app.settings
         self.nvs = app.nvs
         self._saved = {}
+        from services.loans import Loan
+        self.loan = Loan(app.nvs.get("prin", 0), app.nvs.get("debt", 0),
+                            app.nvs.get("lrounds", 0))
 
     def goto(self, scene): self.app.nav("goto", scene)   # заменить стек
     def push(self, scene): self.app.nav("push", scene)   # поверх текущей
@@ -46,8 +49,10 @@ class Ctx:
         w = self.wallet
         d = self.stats.data
         cur = {"bal": w.balance, "peak": w.peak,
-                "bbal": d["best_balance"], "bwin": d["best_win"],
-                "bstr": d["best_streak"]}
+               "bbal": d["best_balance"], "bwin": d["best_win"],
+               "bstr": d["best_streak"],
+               "debt": self.loan.debt, "prin": self.loan.principal,
+               "lrounds": self.loan.rounds}
         # пишем только изменившееся: баланс каждый раунд, рекорды редко
         items = tuple((k, v) for k, v in cur.items() if self._saved.get(k) != v)
         if not items:
@@ -63,7 +68,9 @@ class Ctx:
         self.stats.reset()
         self.wallet.reset()
         self.storage.wipe()
-        self.nvs.erase(("bal", "peak", "bbal", "bwin", "bstr"))
+        self.nvs.erase(("bal", "peak", "bbal", "bwin", "bstr",
+                        "debt", "prin", "lrounds"))
+        self.loan = __import__("services.loans", fromlist=["Loan"]).Loan()
         self._saved = {}
         self.storage.save("settings", self.settings)
         self.save_state()

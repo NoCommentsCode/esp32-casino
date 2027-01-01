@@ -36,8 +36,8 @@ class MainMenu(Scene):
                 from scenes.settings import Settings
                 self.ctx.push(Settings())
             elif key == "loans":
-                from scenes.loans import Loans
-                self.ctx.push(Loans())
+                from scenes.web import Web
+                self.ctx.push(Web())
             else:
                 from scenes.stats import StatsView
                 self.ctx.push(StatsView())

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CASINO</title>
+<style>
+:root{--bg:#0A0618;--panel:#1C0E30;--gold:#FFC828;--red:#EB2D46;--green:#3CDC78;
+--cyan:#50DCFF;--grey:#78788C;--line:#2E1B4E}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:#EDE8F5;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+padding:16px;max-width:860px;margin:0 auto}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;
+background:radial-gradient(circle at 50% -10%,rgba(255,200,40,.10),transparent 60%)}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+h1{font-size:26px;letter-spacing:.22em;color:var(--gold);text-shadow:0 0 18px rgba(255,200,40,.35)}
+.badge{font-size:11px;letter-spacing:.14em;padding:5px 10px;border:1px solid var(--line);
+border-radius:999px;color:var(--cyan);background:var(--panel)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.hero{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.bal{font-size:40px;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
+.sub{color:var(--grey);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.stat b{display:block;font-size:24px;color:var(--gold);font-variant-numeric:tabular-nums}
+.stat span{font-size:11px;letter-spacing:.12em;color:var(--grey)}
+h2{font-size:12px;letter-spacing:.18em;color:var(--grey);margin-bottom:12px}
+.bar{height:10px;background:#120A22;border-radius:999px;overflow:hidden;margin:10px 0 6px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--green),var(--gold),var(--red));
+transition:width .4s}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+input{flex:1;min-width:110px;padding:11px;background:#120A22;color:#fff;border:1px solid var(--line);
+border-radius:9px;font-size:15px;font-variant-numeric:tabular-nums}
+button{padding:11px 16px;border:0;border-radius:9px;font-weight:700;font-size:14px;cursor:pointer;
+background:var(--gold);color:#160B26}
+button.ghost{background:transparent;color:var(--cyan);border:1px solid var(--line)}
+button:disabled{opacity:.35;cursor:not-allowed}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:8px 6px;text-align:right;border-bottom:1px solid var(--line);font-size:14px}
+th:first-child,td:first-child{text-align:left;color:var(--grey);font-size:11px;letter-spacing:.1em}
+th{color:var(--grey);font-size:11px;letter-spacing:.1em;font-weight:600}
+.note{color:var(--grey);font-size:12px;margin-top:10px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--panel);
+border:1px solid var(--gold);color:var(--gold);padding:11px 18px;border-radius:999px;
+opacity:0;transition:opacity .25s;pointer-events:none;font-size:14px}
+#toast.on{opacity:1}
+.off{color:var(--red)}
+</style>
+</head>
+<body>
+<header><h1>CASINO</h1><span class="badge" id="mode">…</span></header>
+
+<div class="card hero">
+  <div><div class="sub">BALANCE</div><div class="bal" id="bal">—</div></div>
+  <div style="text-align:right"><div class="sub">PEAK <b id="peak">—</b></div>
+  <div class="sub">BET <b id="bet">—</b></div>
+  <div class="sub" id="conn">connecting…</div></div>
+</div>
+
+<div class="grid" style="margin-bottom:14px">
+  <div class="stat"><span>BEST BALANCE</span><b id="bbal">—</b></div>
+  <div class="stat"><span>BEST WIN</span><b id="bwin">—</b></div>
+  <div class="stat"><span>BEST STREAK</span><b id="bstr">—</b></div>
+  <div class="stat"><span>ROUNDS</span><b id="rounds">—</b></div>
+  <div class="stat"><span>WIN RATE</span><b id="wr">—</b></div>
+  <div class="stat"><span>RTP FACT</span><b id="rtp">—</b></div>
+</div>
+
+<div class="card">
+  <h2>LOAN</h2>
+  <div class="hero"><div><div class="sub">DEBT</div><div class="bal" id="debt" style="font-size:30px">—</div></div>
+  <div style="text-align:right" class="sub">principal <b id="prin">—</b><br>cap <b id="cap">—</b><br>rounds <b id="lrounds">—</b></div></div>
+  <div class="bar"><i id="bar" style="width:0%"></i></div>
+  <div class="row">
+    <input id="lamt" type="number" value="500" min="1" max="500">
+    <button id="take">TAKE</button>
+  </div>
+  <div class="row">
+    <input id="pamt" type="number" value="100" min="1">
+    <button id="pay">PAY</button>
+    <button class="ghost" id="restr">RESTRUCTURE</button>
+  </div>
+  <div class="note">Долг растёт на 2% от тела за раунд и замедляется у потолка 2×. Потолок недостижим сверху — миллион не набежит. 3% чистого выигрыша автоматически уходит в погашение.</div>
+</div>
+
+<div class="card">
+  <h2>GAMES</h2>
+  <table><thead><tr><th>GAME</th><th>ROUNDS</th><th>WINS</th><th>RTP</th><th>BEST</th></tr></thead>
+  <tbody id="games"><tr><td colspan="5" class="sub">no data</td></tr></tbody></table>
+</div>
+
+<div id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);
+const money=v=>'$'+(v||0).toLocaleString('en-US');
+let career=false;
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');
+  setTimeout(()=>e.classList.remove('on'),1800);}
+function paint(s){
+  career=s.mode==='career';
+  $('mode').textContent=s.mode.toUpperCase();
+  $('bal').textContent=money(s.balance);$('peak').textContent=money(s.peak);
+  $('bet').textContent=money(s.bet);
+  const t=s.stats;
+  $('bbal').textContent=money(t.best_balance);$('bwin').textContent=money(t.best_win);
+  $('bstr').textContent=t.best_streak;$('rounds').textContent=t.rounds;
+  $('wr').textContent=t.rounds?(100*t.wins/t.rounds).toFixed(1)+'%':'0%';
+  $('rtp').textContent=t.rtp.toFixed(3);
+  const l=s.loan;
+  $('debt').textContent=money(l.debt);$('prin').textContent=money(l.principal);
+  $('cap').textContent=money(l.cap);$('lrounds').textContent=l.rounds;
+  $('bar').style.width=(l.cap?Math.min(100,100*l.debt/l.cap):0)+'%';
+  $('take').disabled=!career||l.debt>0;$('pay').disabled=!career||l.debt<=0;
+  $('restr').disabled=!career||l.debt<=l.principal;
+  const g=s.games,keys=Object.keys(g);
+  $('games').innerHTML=keys.length?keys.map(k=>{const x=g[k];
+    return `<tr><td>${k.toUpperCase()}</td><td>${x.rounds}</td><td>${x.wins}</td>
+    <td>${x.rtp.toFixed(3)}</td><td>${money(x.best_win)}</td></tr>`;}).join('')
+    :'<tr><td colspan="5" class="sub">no data</td></tr>';
+}
+async function refresh(){
+  try{const r=await fetch('/api/state',{cache:'no-store'});paint(await r.json());
+    $('conn').textContent='online';$('conn').className='sub';}
+  catch(e){$('conn').textContent='offline';$('conn').className='sub off';}
+}
+async function post(url,amount){
+  try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({amount:amount|0})});
+  const j=await r.json();
+  if(j.ok){paint(j.state);toast('OK');}else toast(j.err||'ERROR');}
+  catch(e){toast('NETWORK');}
+}
+$('take').onclick=()=>post('/api/loan',+$('lamt').value);
+$('pay').onclick=()=>post('/api/pay',+$('pamt').value);
+$('restr').onclick=()=>post('/api/restructure',0);
+refresh();setInterval(refresh,3000);
+</script>
+</body>
+</html>
