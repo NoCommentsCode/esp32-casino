@@ -13,7 +13,7 @@ class StatsView(Scene):
     def on_event(self, ev):
         if ev.kind == EV_CLICK:
             self.page = (self.page + 1) % 3
-            self.ctx.invalidate(0, 50, 240, 150)
+            self.ctx.invalidate(0, 50, 240, 190)     # 50..240, вместе с подсказками
         elif ev.kind == EV_LONG:
             self.ctx.pop()
 

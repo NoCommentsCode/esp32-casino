@@ -24,14 +24,15 @@ class GameOver(Scene):
     def on_event(self, ev):
         if ev.kind == EV_CLICK and self.t > 600:
             ctx = self.ctx
+            peak = ctx.wallet.peak              # читаем ДО сброса
             if not self.career:
                 ctx.wallet.reset()
                 ctx.loan.clear()
             ctx.save_state()
             ctx.persist()
-            if ctx.board.qualifies(ctx.wallet.peak):
+            if peak > ctx.cfg.ECONOMY["start"] and ctx.board.qualifies(peak):
                 from scenes.initials import Initials
-                ctx.goto(Initials(ctx.wallet.peak, self.kind))
+                ctx.goto(Initials(peak, self.kind))
             else:
                 from scenes.main_menu import MainMenu
                 ctx.goto(MainMenu())

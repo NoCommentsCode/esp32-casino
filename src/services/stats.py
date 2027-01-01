@@ -60,8 +60,11 @@ class Stats:
 
     def flush(self):
         if self._dirty:
-            self.st.save("stats", self.data)
-            self._dirty = 0
+            if self.st.save("stats", self.data):
+                self._dirty = 0
+                return True
+            return False
+        return True
 
     def reset(self):
         self.data = dict(DEF)

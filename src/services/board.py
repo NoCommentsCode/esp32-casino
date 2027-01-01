@@ -11,7 +11,7 @@ class Board:
         if value <= 0:
             return False
         if len(self.rows) < SIZE:
-            return True
+            return not any(r["v"] == value for r in self.rows)
         return value > self.rows[-1]["v"]
 
     def add(self, name, value, game):

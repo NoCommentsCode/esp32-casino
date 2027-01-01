@@ -7,17 +7,20 @@ class Storage:
     def __init__(self, cfg, bus=None, sd_ok=False):
         self.bus = bus if (cfg.get("use_sd") and sd_ok) else None
         self.dir = cfg["sd_dir"] if self.bus else cfg["dir"]
-        self.ok = True
-        self._buf = []
         self.backend = "sd" if self.bus else "flash"
+        self.journal_buf = cfg.get("journal_buf", 64)
+        self.debug = cfg.get("debug", False)
+        self.ok = True
+        self.last_err = None
+        self._buf = []
         try:
             self._io(lambda: os.mkdir(self.dir))
         except OSError:
             pass                            # каталог уже есть
         except Exception as e:
-            print("storage: mkdir fail", e)
+            self.last_err = "mkdir: %s" % e
             self.ok = False
-        self.journal_buf = cfg.get("journal_buf", 64)
+            print("storage: mkdir fail", e)
 
     def _io(self, fn):
         if self.bus is None:
@@ -41,9 +44,6 @@ class Storage:
             return {} if default is None else default
 
     def save(self, name, obj):
-        if not self.ok:
-            return False
-
         def work():
             p = self.path(name)
             t = p + ".tmp"
@@ -56,11 +56,14 @@ class Storage:
             os.rename(t, p)
             return True
         try:
-            return self._io(work)
+            r = self._io(work)
+            if self.debug:
+                print("storage: save", name, "ok")
+            return r
         except Exception as e:
-            print("storage: save fail", name, e)
-            self.ok = False
-            return False
+            self.last_err = "%s: %s" % (name, e)
+            print("storage: save FAIL", name, e)
+            return False                    # ok не трогаем: пробуем снова
 
     def append(self, name, obj):
         self._buf.append((name, obj))
@@ -69,7 +72,7 @@ class Storage:
 
     def flush_journal(self):
         if not self._buf:
-            return
+            return True
         buf = self._buf
         self._buf = []
 
@@ -77,7 +80,7 @@ class Storage:
             for name, obj in buf:
                 p = self.dir + "/" + name + ".log"
                 try:
-                    if os.stat(p)[6] > 65536:      # ротация на 64 КБ
+                    if os.stat(p)[6] > 65536:
                         try:
                             os.remove(p + ".1")
                         except OSError:
@@ -87,17 +90,26 @@ class Storage:
                     pass
                 with open(p, "a") as f:
                     f.write(json.dumps(obj) + "\n")
+            return True
         try:
-            self._io(work)
+            r = self._io(work)
+            if self.debug:
+                print("storage: journal", len(buf), "ok")
+            return r
         except Exception as e:
-            print("storage: journal fail", e)
-            self.ok = False
+            self.last_err = "journal: %s" % e
+            print("storage: journal FAIL", e)
+            self._buf = buf + self._buf     # не теряем события
+            return False
 
     def wipe(self):
         def work():
-            for n in ("settings", "profile", "stats", "loans"):
+            for n in ("settings", "profile", "stats", "loans", "board"):
                 try:
                     os.remove(self.path(n))
                 except OSError:
                     pass
-        self._io(work)
+        try:
+            self._io(work)
+        except Exception as e:
+            print("storage: wipe fail", e)
