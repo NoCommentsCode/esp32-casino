@@ -28,6 +28,23 @@ class App:
         gc.collect()
         self.cfg = config
         self.display = ST7789(config.DISPLAY, config.PINS)
+        from hal.bus import Bus
+        from hal.sd import SD
+        from services.storage import Storage
+        from services.stats import Stats
+
+        self.bus = None
+        self.sd = None
+        sd_ok = False
+        if config.STORAGE.get("use_sd") and config.PINS.get("miso", -1) >= 0:
+            self.bus = Bus(self.display.spi, config.PINS,
+                           config.DISPLAY["baudrate"])
+            self.sd = SD(self.bus, config.PINS["sd_cs"])
+            sd_ok = self.sd.mount()
+            if sd_ok:
+                print("sd: %d MB" % self.sd.size_mb())
+        self.storage = Storage(config.STORAGE, self.bus, sd_ok)
+        print("storage:", self.storage.backend)
         self.renderer = Renderer(self.display, config.DISPLAY["bands"], theme.BG)
         self.assets = Assets()
         self.renderer.canvas.assets = self.assets

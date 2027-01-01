@@ -34,6 +34,7 @@ class Ctx:
     def invalidate(self, x, y, w, h): self.renderer.invalidate(x, y, w, h)
     def persist(self):
         self.stats.flush()
+        self.storage.flush_journal()
         if self.cfg.ECONOMY["mode"] == "career":
             self.storage.save("profile", {"balance": self.wallet.balance,
                                             "peak": self.wallet.peak})
