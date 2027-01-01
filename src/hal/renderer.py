@@ -250,6 +250,26 @@ class Canvas:
         if self._vis(y, y + img[2]):
             self.fb.blit(img, x - self.ox, y - self.oy, 0, _palette(col, None))
 
+    def mono_scaled(self, img, x, y, col, scale):
+        buf, wd, ht, _fmt = img
+        stride = (wd + 7) // 8
+        self._touch(x, y, x + wd * scale, y + ht * scale)
+        if not self._vis(y, y + ht * scale):
+            return
+        for row in range(ht):
+            base = row * stride
+            run = 0
+            for cx in range(wd + 1):
+                on = 0
+                if cx < wd:
+                    on = (buf[base + (cx >> 3)] >> (7 - (cx & 7))) & 1
+                if on:
+                    run += 1
+                elif run:
+                    self.fill_rect(x + (cx - run) * scale, y + row * scale,
+                                   run * scale, scale, col)
+                    run = 0
+
     def sprite(self, name, x, y, key=None):
         if self.assets is None:
             return
