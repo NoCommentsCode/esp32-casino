@@ -41,11 +41,15 @@ class Ctx:
     def redraw(self): self.renderer.redraw()
     def invalidate(self, x, y, w, h): self.renderer.invalidate(x, y, w, h)
     def persist(self):
+        if self.cfg.STORAGE.get("debug"):
+            print("persist: dirty=%d every=%d journal=%d" %
+                  (self.stats._dirty, self.stats.flush_every,
+                   len(self.storage._buf)))
         self.stats.flush()
         self.storage.flush_journal()
         if self.cfg.ECONOMY["mode"] == "career":
             self.storage.save("profile", {"balance": self.wallet.balance,
-                                            "peak": self.wallet.peak})
+                                          "peak": self.wallet.peak})
 
     def save_state(self):
         w = self.wallet

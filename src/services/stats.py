@@ -5,12 +5,16 @@ DEF = {
     "games": {},
 }
 
+def _blank():
+    d = dict(DEF)
+    d["games"] = {}
+    return d
 
 class Stats:
     def __init__(self, storage, flush_every=10, nvs=None):
         self.st = storage
         self.flush_every = flush_every
-        self.data = storage.load("stats", None) or dict(DEF)
+        self.data = storage.load("stats", None) or _blank()
         for k in DEF:
             if k not in self.data:
                 self.data[k] = {} if k == "games" else 0
@@ -67,8 +71,7 @@ class Stats:
         return True
 
     def reset(self):
-        self.data = dict(DEF)
-        self.data["games"] = {}
+        self.data = _blank()
         self._dirty = 0
         self.st.save("stats", self.data)
 

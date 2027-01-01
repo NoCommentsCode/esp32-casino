@@ -99,6 +99,9 @@ class GameHost(Scene):
         self.ctx.stats.record(self.meta["id"], o, w.balance)
         self.ctx.storage.append("rounds", {"g": self.meta["id"], "b": o.bet,
                                            "p": o.payout, "bal": w.balance})
+        if self.ctx.cfg.FEATURES.get("log_events"):
+            print("settle: dirty=%d journal=%d" %
+                  (self.ctx.stats._dirty, len(self.ctx.storage._buf)))
         if self.ctx.cfg.ECONOMY["mode"] == "career":
             net = o.payout - o.bet
             rake = self.ctx.loan.rake(net)
