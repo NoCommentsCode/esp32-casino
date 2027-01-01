@@ -1,9 +1,9 @@
 import gc
-import machine
 from core.scene import Scene
 from core.events import EV_LONG, EV_CLICK
 from ui import theme, widgets
 from services import mem
+from hal import bootmode
 
 
 class Web(Scene):
@@ -25,7 +25,7 @@ class Web(Scene):
     def update(self, dt):
         if self.stage == 0:
             self.stage = 1
-            self.ctx.redraw()           # кадр с лоадером уходит до блокировки
+            self.ctx.redraw()           # кадр лоадера уходит до блокировки
             return
         if self.stage == 1:
             self._start()
@@ -60,7 +60,6 @@ class Web(Scene):
         except Exception as e:
             self.err = str(e)[:24]
             self.stage = 3
-            wifi.off()
             gc.collect()
             print("web: start fail", e)
 
@@ -69,27 +68,16 @@ class Web(Scene):
 
     def on_event(self, ev):
         if ev.kind == EV_LONG:
-            self.ctx.pop()
+            self._leave()
         elif ev.kind == EV_CLICK and self.stage == 3:
-            self._reboot()
+            self._leave()
 
-    def _reboot(self):
+    def _leave(self):
         self.ctx.persist()
-        self.ctx.nvs.put_many((("warm", 1),))
-        if self.srv is not None:
-            self.srv.close()
-        from hal import wifi
-        wifi.off()
-        machine.reset()
-
-    def on_exit(self):
         if self.srv is not None:
             self.srv.close()
             self.srv = None
-        from hal import wifi
-        wifi.off()
-        gc.collect()
-        self._reboot()                  # ровная куча вместо фрагментации
+        bootmode.go(self.ctx.nvs, bootmode.MENU)
 
     def draw_static(self, c):
         c.fill(theme.BG)
@@ -103,7 +91,7 @@ class Web(Scene):
         if self.stage == 3:
             c.text(120, 90, "WIFI FAILED", theme.RED, scale=2, align="c")
             c.text(120, 124, self.err or "UNKNOWN", theme.GREY, align="c")
-            c.text(120, 148, "CLICK = REBOOT", theme.GOLD, align="c")
+            c.text(120, 148, "LONG = BACK", theme.GOLD, align="c")
             widgets.hints(c, "LONG PRESS = BACK")
             return
         if self.ap_mode:

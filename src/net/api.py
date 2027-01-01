@@ -14,7 +14,9 @@ SETUP_PAGE = (
     "<form method=POST action='/setup'>"
     "<input name=ssid placeholder='SSID' required>"
     "<input name=psk type=password placeholder='password'>"
-    "<button>SAVE AND REBOOT</button></form>"
+    "<button>SAVE</button></form>"
+    "<p style='color:#78788C;font-size:13px'>Then exit web mode on the device "
+    "(long press) and open LOANS again.</p>"
 )
 
 
@@ -25,6 +27,7 @@ def _json(obj):
 def state(ctx):
     s = ctx.stats
     d = s.data
+    career = ctx.cfg.ECONOMY["mode"] == "career"
     ln = ctx.loan
     games = {}
     for gid, g in d["games"].items():
@@ -38,8 +41,12 @@ def state(ctx):
         "balance": ctx.wallet.balance,
         "bet": ctx.wallet.bet,
         "peak": ctx.wallet.peak,
-        "loan": {"principal": ln.principal, "debt": ln.debt,
-                 "cap": int(ln.principal * 2), "rounds": ln.rounds},
+        "broke": ctx.wallet.balance < ctx.cfg.ECONOMY["bet_min"],
+        "loan": {"principal": ln.principal if career else 0,
+                 "debt": ln.debt if career else 0,
+                 "cap": int(ln.principal * 2) if career else 0,
+                 "rounds": ln.rounds if career else 0,
+                 "max": 1000},
         "stats": {"rounds": d["rounds"], "wins": d["wins"], "losses": d["losses"],
                   "pushes": d["pushes"], "rtp": round(s.rtp(), 4),
                   "best_balance": d["best_balance"], "best_win": d["best_win"],
@@ -61,7 +68,7 @@ def handle(ctx, method, path, body, page, ap_mode):
                 return ("200 OK", "text/html; charset=utf-8",
                         "<meta charset=utf-8><body style='background:#0A0618;color:#FFC828;"
                         "font:18px system-ui;padding:24px'>Saved. Exit web mode on the device "
-                        "(long press) and open it again.")
+                        "(long press) and open LOANS again.")
             return "400 Bad Request", "text/plain", "ssid required"
         return "404 Not Found", "text/plain", "not found"
 
@@ -84,19 +91,23 @@ def handle(ctx, method, path, body, page, ap_mode):
     amt = int(arg.get("amount", 0))
     ln = ctx.loan
     w = ctx.wallet
+    broke = w.balance < ctx.cfg.ECONOMY["bet_min"]
 
     if path == "/api/loan":
         if amt <= 0 or amt > 500:
             return _json({"ok": False, "err": "1..500"})
-        if not ln.can_take() or ln.active():
-            return _json({"ok": False, "err": "LOAN ACTIVE"})
-        ln.take(amt)
+        if not ln.take(amt, topup=broke):
+            return _json({"ok": False, "err": "LIMIT 1000" if ln.active() else "LOAN ACTIVE"})
         w.balance += amt
         ctx.storage.append("loans", {"k": "take", "amt": amt, "debt": ln.debt})
     elif path == "/api/pay":
+        if w.balance <= 0:
+            return _json({"ok": False, "err": "NO FUNDS"})
+        if ln.debt <= 0:
+            return _json({"ok": False, "err": "NO DEBT"})
         amt = min(amt, w.balance, ln.debt)
         if amt <= 0:
-            return _json({"ok": False, "err": "NOTHING TO PAY"})
+            return _json({"ok": False, "err": "AMOUNT?"})
         ln.pay(amt)
         w.balance -= amt
         ctx.storage.append("loans", {"k": "pay", "amt": amt, "debt": ln.debt})

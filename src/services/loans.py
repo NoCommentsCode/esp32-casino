@@ -3,6 +3,7 @@ RATE = 0.02          # скорость начисления за раунд
 CAP = 2.0            # потолок долга в долях от тела
 RAKE = 0.03          # доля чистого выигрыша, уходящая в погашение
 RESTRUCTURE_AT = 1.5 # выше этого долга новый займ не выдаётся
+MAX_PRINCIPAL = 1000
 
 
 class Loan:
@@ -62,3 +63,19 @@ class Loan:
 
     def can_take(self):
         return not self.active() or self.debt <= RESTRUCTURE_AT * self.principal
+
+    def clear(self):
+        self.principal = 0
+        self.debt = 0
+        self.rounds = 0
+
+    def take(self, amount, topup=False):
+        if self.active() and not topup:
+            return False
+        if self.principal + amount > MAX_PRINCIPAL:
+            return False
+        self.principal += amount
+        self.debt += amount
+        if not topup:
+            self.rounds = 0
+        return True

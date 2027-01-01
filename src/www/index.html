@@ -110,7 +110,8 @@ function paint(s){
   $('debt').textContent=money(l.debt);$('prin').textContent=money(l.principal);
   $('cap').textContent=money(l.cap);$('lrounds').textContent=l.rounds;
   $('bar').style.width=(l.cap?Math.min(100,100*l.debt/l.cap):0)+'%';
-  $('take').disabled=!career||l.debt>0;$('pay').disabled=!career||l.debt<=0;
+  $('pay').disabled=!career||l.debt<=0||s.balance<=0;
+  $('take').disabled=!career||(l.debt>0&&!s.broke)||l.principal>=l.max;
   $('restr').disabled=!career||l.debt<=l.principal;
   const g=s.games,keys=Object.keys(g);
   $('games').innerHTML=keys.length?keys.map(k=>{const x=g[k];

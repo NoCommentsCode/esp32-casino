@@ -70,7 +70,7 @@ class Ctx:
         self.storage.wipe()
         self.nvs.erase(("bal", "peak", "bbal", "bwin", "bstr",
                         "debt", "prin", "lrounds"))
-        self.loan = __import__("services.loans", fromlist=["Loan"]).Loan()
+        self.loan.clear()
         self._saved = {}
         self.storage.save("settings", self.settings)
         self.save_state()

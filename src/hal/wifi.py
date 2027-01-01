@@ -42,7 +42,6 @@ def _enough():
 
 def sta(cfg, timeout=15):
     _enough()
-    off()
     w = network.WLAN(network.STA_IF)
     w.active(True)
     if not w.isconnected():
@@ -50,7 +49,6 @@ def sta(cfg, timeout=15):
         t0 = time.ticks_ms()
         while not w.isconnected():
             if time.ticks_diff(time.ticks_ms(), t0) > timeout * 1000:
-                off()
                 return None
             time.sleep_ms(200)
     return w.ifconfig()[0]
@@ -58,7 +56,6 @@ def sta(cfg, timeout=15):
 
 def ap(ssid="CASINO-SETUP"):
     _enough()
-    off()
     a = network.WLAN(network.AP_IF)
     a.active(True)
     try:

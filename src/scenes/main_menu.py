@@ -1,6 +1,7 @@
 from core.scene import Scene
 from core.events import EV_LEFT, EV_RIGHT, EV_CLICK
 from ui import theme, widgets
+from hal import bootmode
 
 ITEMS = (
     {"id": "play", "title": "PLAY"},
@@ -13,12 +14,13 @@ LIST_AREA = (0, 50, 240, 130)
 
 class MainMenu(Scene):
     static = True
-    
+
     def on_enter(self, ctx):
         super().on_enter(ctx)
         if not hasattr(self, "i"):
             self.i = 0
         ctx.persist()
+        ctx.save_state()
 
     def on_event(self, ev):
         if ev.kind == EV_RIGHT:
@@ -36,8 +38,9 @@ class MainMenu(Scene):
                 from scenes.settings import Settings
                 self.ctx.push(Settings())
             elif key == "loans":
-                from scenes.web import Web
-                self.ctx.push(Web())
+                self.ctx.persist()
+                self.ctx.save_state()
+                bootmode.go(self.ctx.nvs, bootmode.WEB)
             else:
                 from scenes.stats import StatsView
                 self.ctx.push(StatsView())

@@ -67,9 +67,13 @@ class App:
         self.input = Encoder(config.PINS, config.INPUT)
         self.ctx = Ctx(self)
         self.stack = []
-        warm = self.nvs.get("warm", 0)
-        if warm:
-            self.nvs.put_many((("warm", 0),))
+        from hal.bootmode import NORMAL, WEB, MENU
+        bmode = self.nvs.get("bmode", NORMAL)
+        if bmode == WEB:
+            from scenes.web import Web
+            self._nav = [("goto", Web())]
+        elif bmode == MENU:
+            self.nvs.put_many((("bmode", NORMAL),))
             from scenes.main_menu import MainMenu
             self._nav = [("goto", MainMenu())]
         else:
@@ -93,7 +97,12 @@ class App:
             op, arg = self._nav.pop(0)
             if op == "goto": self.stack = [arg]
             elif op == "push": self.stack.append(arg)
-            elif op == "pop" and len(self.stack) > 1: self.stack.pop()
+            elif op == "pop":
+                if len(self.stack) > 1:
+                    self.stack.pop()
+                else:
+                    from scenes.main_menu import MainMenu
+                    self.stack = [MainMenu()]
         new = self.stack[-1]
         if old is not None and old is not new:
             old.on_exit()

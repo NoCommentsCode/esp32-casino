@@ -36,12 +36,21 @@ class Settings(Scene):
                 self.ctx.storage.save("settings", self.ctx.settings)
                 self.ctx.wallet.reset()
                 self.ctx.persist()
+                if cfg["mode"] == "arcade":
+                    self.ctx.loan.clear()
+                self.ctx.save_state()
+                self.ctx.invalidate(0, 0, 240, 24)
+                self.ctx.invalidate(0, 60, 240, 100)
                 self.ctx.save_state()
                 self.ctx.invalidate(*HUD_AREA)      # баланс сброшен
                 self.ctx.invalidate(*ROWS_AREA)     # значение MODE
             elif self.i == 1:
                 if self.confirm:
                     self.ctx.reset_progress()
+                    self.ctx.loan.clear()
+                    self.ctx.save_state()
+                    self.ctx.invalidate(0, 0, 240, 24)
+                    self.ctx.invalidate(0, 60, 240, 100)
                     self.confirm = False
                     self.ctx.invalidate(*HUD_AREA)
                 else:

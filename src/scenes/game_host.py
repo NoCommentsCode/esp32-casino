@@ -23,6 +23,8 @@ class GameHost(Scene):
         w = self.ctx.wallet
         bet = w.clamp(w.bet, self.meta["min"], self.meta["max"])
         if bet <= 0:
+            from scenes.gameover import GameOver
+            self.ctx.goto(GameOver("bust"))
             return
         w.bet = bet
         w.place(bet)
