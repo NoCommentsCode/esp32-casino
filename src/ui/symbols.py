@@ -65,3 +65,7 @@ def sprite(name, size, bg=None):
 def prepare(names, size, bg=None):
     for n in names:
         sprite(n, size, bg)
+
+
+def release():
+    _cache.clear()

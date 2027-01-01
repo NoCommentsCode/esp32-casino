@@ -22,7 +22,6 @@ def _mono(text):
     return (buf, wd, 8, framebuf.MONO_HLSB)
 
 
-_RANK = [cards.rank_sprite(r) for r in RANKS]
 _ACT = [_mono(a) for a in ACTIONS]
 
 
@@ -142,7 +141,7 @@ class Blackjack(Game):
             return
         s = suit(card)
         col = theme.RED if s == 1 or s == 2 else theme.BG
-        cards.draw_face(c, x, y, _RANK[rank(card)], s, col)
+        cards.draw_face(c, x, y, RANKS[rank(card)], s, col)
 
     def draw_bg(self, c):
         c.text(4, DEALER_Y + 4, "D", theme.GREY)

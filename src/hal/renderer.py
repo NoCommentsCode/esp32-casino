@@ -294,6 +294,9 @@ class Canvas:
             x += step
         return wd
 
+    def drop_views(self):
+        self._views.clear()
+
 
 class Renderer:
     def __init__(self, display, bands=4, bg=0):

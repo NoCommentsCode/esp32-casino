@@ -39,32 +39,7 @@ class GameHost(Scene):
         self.t += dt
         if self.phase == "play":
             if self.game.update(dt):
-                o = self.game.outcome
-                w = self.ctx.wallet
-                #self.ctx.stats.record(self.meta["id"], o, w.balance)
-                w.settle(o)
-                w.set_bet(w.bet, self.meta["min"], self.meta["max"])
-                self.ctx.stats.record(self.meta["id"], o, w.balance)
-                if self.ctx.cfg.ECONOMY["mode"] == "career":
-                    net = o.payout - o.bet
-                    rake = self.ctx.loan.rake(net)
-                    if rake:
-                        w.balance -= rake
-                        self.ctx.storage.append("loans",
-                            {"k": "rake", "amt": rake, "debt": self.ctx.loan.debt})
-                    grown = self.ctx.loan.accrue(1)
-                    if grown:
-                        self.ctx.storage.append("loans",
-                            {"k": "accr", "amt": grown, "debt": self.ctx.loan.debt})
-                self.ctx.save_state()      # результат зафиксирован
-                self.last = o
-                self.t = 0
-                if o.win:
-                    self.ctx.buzzer.play(((1200, 60, 20), (1600, 90, 0)))
-                else:
-                    self.ctx.buzzer.beep(300, 120, 0)
-                self.phase = "over" if w.state() != "play" else "ready"
-                self.ctx.redraw()
+                self._settle()
         elif self.phase == "over":
             if self.t >= config.TIMING["result_ms"]:
                 from scenes.gameover import GameOver
@@ -72,8 +47,13 @@ class GameHost(Scene):
 
     def on_event(self, ev):
         w = self.ctx.wallet
+        if self.ctx.cfg.FEATURES.get("log_events"):
+            print("ev", ev.kind, "mod", ev.mod, "phase", self.phase,
+                  "gstate", getattr(self.game, "state", "-"))
         if self.phase == "play":
-            if self.game.interactive:
+            if getattr(self.game, "state", None) == "done" and self.game.outcome:
+                self._settle()          # раунд закончен, а хост не заметил
+            elif self.game.interactive:
                 self.game.on_event(ev)
             elif ev.kind == EV_CLICK:
                 self.game.skip()
@@ -108,6 +88,33 @@ class GameHost(Scene):
         else:
             c.text(120, 184, "-$%d" % o.bet,
                    theme.RED_D if dim else theme.RED, scale=2, align="c")
+
+    def _settle(self):
+        o = self.game.outcome
+        w = self.ctx.wallet
+        w.settle(o)
+        w.set_bet(w.bet, self.meta["min"], self.meta["max"])
+        self.ctx.stats.record(self.meta["id"], o, w.balance)
+        if self.ctx.cfg.ECONOMY["mode"] == "career":
+            net = o.payout - o.bet
+            rake = self.ctx.loan.rake(net)
+            if rake:
+                w.balance -= rake
+                self.ctx.storage.append("loans",
+                    {"k": "rake", "amt": rake, "debt": self.ctx.loan.debt})
+            grown = self.ctx.loan.accrue(1)
+            if grown:
+                self.ctx.storage.append("loans",
+                    {"k": "accr", "amt": grown, "debt": self.ctx.loan.debt})
+        self.ctx.save_state()
+        self.last = o
+        self.t = 0
+        if o.win:
+            self.ctx.buzzer.play(((1200, 60, 20), (1600, 90, 0)))
+        else:
+            self.ctx.buzzer.beep(300, 120, 0)
+        self.phase = "over" if w.state() != "play" else "ready"
+        self.ctx.redraw()
 
     def draw_static(self, c):
         c.fill(theme.BG)

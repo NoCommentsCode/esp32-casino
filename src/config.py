@@ -31,7 +31,7 @@ AUDIO = {"enabled": True, "passive": True, "duty": 512, "ui_ticks": True}
 
 FEATURES = {"persist_balance": False, "sd": False, "web": False,
             "loans": False, "log_fps": True,
-            "rot_text": False, "wheel_zero_fill": False}
+            "rot_text": False, "wheel_zero_fill": False, "log_events": True}
 
 STORAGE = {"dir": "/data", "sd_dir": "/sd/casino",
            "use_sd": True, "flush_every": 1000}

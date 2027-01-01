@@ -67,8 +67,14 @@ class App:
         self.input = Encoder(config.PINS, config.INPUT)
         self.ctx = Ctx(self)
         self.stack = []
-        from scenes.splash import Splash
-        self._nav = [("goto", Splash())]
+        warm = self.nvs.get("warm", 0)
+        if warm:
+            self.nvs.put_many((("warm", 0),))
+            from scenes.main_menu import MainMenu
+            self._nav = [("goto", MainMenu())]
+        else:
+            from scenes.splash import Splash
+            self._nav = [("goto", Splash())]
         self.frame_ms = 1000 // config.TIMING["fps"]
         self._n = 0; self._acc = 0; self._worst = 0; self._bands = 0
 
