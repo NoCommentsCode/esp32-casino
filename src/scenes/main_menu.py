@@ -8,6 +8,7 @@ ITEMS = (
     {"id": "loans", "title": "LOANS"},
     {"id": "stats", "title": "STATISTICS"},
 )
+LIST_AREA = (0, 50, 240, 130)
 
 
 class MainMenu(Scene):
@@ -15,13 +16,15 @@ class MainMenu(Scene):
         super().on_enter(ctx)
         if not hasattr(self, "i"):
             self.i = 0
-        ctx.persist()                      # безопасная точка: анимации нет
+        ctx.persist()
 
     def on_event(self, ev):
         if ev.kind == EV_RIGHT:
             self.i = (self.i + 1) % len(ITEMS)
+            self.ctx.invalidate(*LIST_AREA)
         elif ev.kind == EV_LEFT:
             self.i = (self.i - 1) % len(ITEMS)
+            self.ctx.invalidate(*LIST_AREA)
         elif ev.kind == EV_CLICK:
             key = ITEMS[self.i]["id"]
             if key == "play":
@@ -40,10 +43,11 @@ class MainMenu(Scene):
     def draw_static(self, c):
         c.fill(theme.BG)
         widgets.title(c, "CASINO")
-
-    def draw(self, c):
         w = self.ctx.wallet
         widgets.hud(c, w.balance, w.bet)
         widgets.menu_list(c, ITEMS, self.i)
-        mode = self.ctx.cfg.ECONOMY["mode"].upper()
-        widgets.hints(c, "ROTATE=MOVE CLICK=OPEN", "MODE: " + mode)
+        widgets.hints(c, "ROTATE=MOVE CLICK=OPEN",
+                      "MODE: " + self.ctx.cfg.ECONOMY["mode"].upper())
+
+    def draw(self, c):
+        pass

@@ -11,15 +11,13 @@ class StatsView(Scene):
     def on_event(self, ev):
         if ev.kind == EV_CLICK:
             self.page = 1 - self.page
-            self.ctx.redraw()
+            self.ctx.invalidate(0, 50, 240, 150)
         elif ev.kind == EV_LONG:
             self.ctx.pop()
 
     def draw_static(self, c):
         c.fill(theme.BG)
         widgets.title(c, "STATISTICS")
-
-    def draw(self, c):
         s = self.ctx.stats
         d = s.data
         y = 56
@@ -45,3 +43,6 @@ class StatsView(Scene):
             c.text(228, y, val, theme.GOLD, align="r")
             y += 20
         widgets.hints(c, "CLICK=PAGE  LONG=BACK")
+
+    def draw(self, c):
+        pass

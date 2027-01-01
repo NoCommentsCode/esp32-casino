@@ -19,11 +19,16 @@ class SD:
         self.cs = Pin(cs_pin, Pin.OUT, value=1)
 
     def mount(self):
+        if self.card is not None:
+            return True
+        try:
+            os.umount(self.point)       # снимаем挂载 от прошлого запуска
+        except Exception:
+            pass
         base = _driver()
         kw = self.bus.kw
 
         class Shared(base):
-            # драйвер иначе зовёт spi.init() без пинов и ломает общую шину
             def init_spi(self, baudrate):
                 self.spi.init(baudrate=baudrate, phase=0, polarity=0, **kw)
 

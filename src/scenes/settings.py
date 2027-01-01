@@ -16,8 +16,10 @@ class Settings(Scene):
     def on_event(self, ev):
         if ev.kind == EV_RIGHT:
             self.i = (self.i + 1) % len(ROWS); self.confirm = False
+            self.ctx.invalidate(0, 60, 240, 100)
         elif ev.kind == EV_LEFT:
             self.i = (self.i - 1) % len(ROWS); self.confirm = False
+            self.ctx.invalidate(0, 60, 240, 100)
         elif ev.kind == EV_LONG:
             self.ctx.pop()
         elif ev.kind == EV_CLICK:
@@ -41,8 +43,6 @@ class Settings(Scene):
     def draw_static(self, c):
         c.fill(theme.BG)
         widgets.title(c, "SETTINGS")
-
-    def draw(self, c):
         w = self.ctx.wallet
         widgets.hud(c, w.balance, w.bet)
         mode = self.ctx.cfg.ECONOMY["mode"].upper()
@@ -56,5 +56,8 @@ class Settings(Scene):
             col = theme.GOLD if sel else theme.GREY
             c.text(16, y, name, col)
             c.text(228, y, vals[k], theme.RED if (k == 1 and self.confirm) else theme.CYAN,
-                   align="r")
+                    align="r")
         widgets.hints(c, "ROTATE=MOVE CLICK=DO", "LONG=BACK")
+
+    def draw(self, c):
+        pass
