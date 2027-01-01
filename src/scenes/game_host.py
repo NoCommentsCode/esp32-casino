@@ -40,6 +40,7 @@ class GameHost(Scene):
             if self.game.update(dt):
                 o = self.game.outcome
                 w = self.ctx.wallet
+                self.ctx.stats.record(self.meta["id"], o, w.balance)
                 w.settle(o)
                 w.set_bet(w.bet, self.meta["min"], self.meta["max"])
                 self.last = o

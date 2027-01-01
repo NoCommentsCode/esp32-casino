@@ -2,11 +2,10 @@
 BOARD = "esp32c3_supermini"
 
 PINS = {
-    "sck": 4, "mosi": 6, "miso": -1,      # дисплей write-only -> MISO не нужен
+    "sck": 4, "mosi": 6, "miso": 20,        # было -1: теперь общая шина с SD
     "dc": 5, "rst": 7, "cs": 10, "bl": 3,
     "enc_a": 0, "enc_b": 1, "enc_sw": 21,
-    "buzzer": 8,                          # на GPIO8 ещё и синий LED платы
-    # резерв: 9 = кнопка BOOT, 20 = UART RX / будущий SD MISO, 2 = strapping (не трогать)
+    "buzzer": 8, "sd_cs": 9,
 }
 
 DISPLAY = {
@@ -23,7 +22,8 @@ INPUT = {"long_ms": 700, "debounce_ms": 3, "invert_dir": False, "enc_steps": 4}
 
 ECONOMY = {"start": 1000, "goal": 5000,
            "bet_default": 10, "bet_min": 10, "bet_max": 500,
-           "bet_step": 10, "bet_step_fast": 100}
+           "bet_step": 10, "bet_step_fast": 100,
+           "mode": "arcade"}                # arcade | career
 
 TIMING = {"fps": 25, "splash_ms": 2600, "result_ms": 800, "gameover_ms": 3000}
 
@@ -32,3 +32,6 @@ AUDIO = {"enabled": True, "passive": True, "duty": 512, "ui_ticks": True}
 FEATURES = {"persist_balance": False, "sd": False, "web": False,
             "loans": False, "log_fps": True,
             "rot_text": False, "wheel_zero_fill": False}
+
+STORAGE = {"dir": "/data", "sd_dir": "/sd/casino",
+           "use_sd": False, "flush_every": 10}

@@ -34,7 +34,17 @@ class App:
         a = config.AUDIO
         self.buzzer = Buzzer(config.PINS["buzzer"], a["enabled"], a["passive"], a["duty"])
         self.rng = Rng()
+        from services.storage import Storage
+        from services.stats import Stats
+        self.storage = Storage(config.STORAGE)
+        self.settings = self.storage.load("settings", {"mode": config.ECONOMY["mode"]})
+        config.ECONOMY["mode"] = self.settings.get("mode", "arcade")
         self.wallet = Wallet(config.ECONOMY)
+        if config.ECONOMY["mode"] == "career":
+            prof = self.storage.load("profile", {})
+            self.wallet.balance = prof.get("balance", self.wallet.start)
+            self.wallet.peak = prof.get("peak", self.wallet.balance)
+        self.stats = Stats(self.storage, config.STORAGE["flush_every"])
         self.input = Encoder(config.PINS, config.INPUT)
         self.ctx = Ctx(self)
         self.stack = []

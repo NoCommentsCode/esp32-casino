@@ -23,9 +23,24 @@ class Ctx:
         self.input = app.input
         self.wallet = app.wallet
         self.pick = {}
+        self.storage = app.storage
+        self.stats = app.stats
+        self.settings = app.settings
 
     def goto(self, scene): self.app.nav("goto", scene)   # заменить стек
     def push(self, scene): self.app.nav("push", scene)   # поверх текущей
     def pop(self): self.app.nav("pop", None)             # назад
     def redraw(self): self.renderer.redraw()
     def invalidate(self, x, y, w, h): self.renderer.invalidate(x, y, w, h)
+    def persist(self):
+        self.stats.flush()
+        if self.cfg.ECONOMY["mode"] == "career":
+            self.storage.save("profile", {"balance": self.wallet.balance,
+                                            "peak": self.wallet.peak})
+
+    def reset_progress(self):
+        self.stats.reset()
+        self.wallet.reset()
+        self.storage.wipe()
+        self.storage.save("settings", self.settings)
+        self.persist()

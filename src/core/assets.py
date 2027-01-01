@@ -35,3 +35,22 @@ class Assets:
 
     def clear(self):
         self.cache.clear(); self.order = []; self.used = 0
+
+    def mono(self, name):
+        key = ("m1", name)
+        hit = self.cache.get(key)
+        if hit is not None:
+            return hit[0]
+        try:
+            with open("/assets/qr/" + name + ".m1", "rb") as f:
+                head = f.read(6)
+                if head[:2] != b"M1":
+                    raise ValueError("bad header")
+                wd, ht = struct.unpack("<HH", head[2:])
+                data = f.read(((wd + 7) // 8) * ht)
+            img = (data, wd, ht, framebuf.MONO_HLSB)
+            self.cache[key] = (img, len(data))
+            return img
+        except Exception as e:
+            print("assets: нет", name, e)
+            return None

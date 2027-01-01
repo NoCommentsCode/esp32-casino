@@ -32,10 +32,9 @@ class Splash(Scene):
         c.fill_rect(62, 178, int(116 * min(1.0, p)), 4, theme.GOLD)
         c.text(120, 196, "CLICK TO SKIP", theme.GREY, align="c")
 
-    # добавить методы и убрать «зацикливание»
     def _next(self):
-        from scenes.menu import Menu
-        self.ctx.goto(Menu())
+        from scenes.main_menu import MainMenu
+        self.ctx.goto(MainMenu())
 
     def on_event(self, ev):
         if ev.kind == EV_CLICK:      # + импорт EV_CLICK сверху
